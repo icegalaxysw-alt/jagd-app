@@ -1,6 +1,6 @@
 // Service Worker: App offline verfügbar, besuchte Kartenkacheln werden zwischengespeichert,
 // Winddaten immer frisch aus dem Netz (offline: letzter bekannter Stand).
-const V = 'rw-v3';
+const V = 'rw-v4';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
