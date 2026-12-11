@@ -736,7 +736,7 @@ function wxSummary(w, max){
   for (let t = 0; t <= n; t++) hrs.push(wxAt(t, w));
   const lo = Math.round(Math.min(...hrs.map(h => h.T))), hi = Math.round(Math.max(...hrs.map(h => h.T)));
   const wet = h => h.P >= 0.2 || (h.PP >= 60 && h.P >= 0.1);
-  const hh = t => t === 0 ? 'jetzt' : new Date(wind.times[wind.start + t] * 1000).toLocaleTimeString('de-DE', {hour:'2-digit'}) + ' Uhr';
+  const hh = t => { if (t === 0) return 'jetzt'; const d = new Date(wind.times[wind.start + t] * 1000); return (d.getDate() !== new Date().getDate() ? 'morgen ' : '') + d.getHours() + ' Uhr'; };
   let s = hrs.findIndex(wet), txt;
   if (s < 0) txt = 'Nächste 24 h trocken';
   else {
@@ -969,7 +969,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 7;
+const APP_VERSION = 8;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadCtrl = !!navigator.serviceWorker.controller;
