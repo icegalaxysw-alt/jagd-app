@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16201a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Revier">
+<title>Revier & Wind</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
+<style>
+  :root{
+    --bg:#16201a; --panel:rgba(20,30,23,.93); --fg:#eef3ea; --muted:#a9b8a6;
+    --accent:#e0a526; --line:rgba(255,255,255,.13); --btn:rgba(255,255,255,.08);
+    --panelH:0px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+    font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  #map{position:absolute;inset:0;background:#2a3a2d}
+  .leaflet-bottom{bottom:var(--panelH)}
+  .leaflet-top{top:env(safe-area-inset-top)}
+  .leaflet-right{right:env(safe-area-inset-right)}
+  html,body{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  .sp input,.sp textarea{-webkit-user-select:text;user-select:text;font-size:16px} /* 16px verhindert iOS-Zoom */
+
+  #install{position:absolute;z-index:1100;left:50%;transform:translateX(-50%);top:calc(56px + env(safe-area-inset-top));
+    width:min(360px,calc(100% - 24px));background:#111a14;border:1px solid var(--accent);border-radius:12px;
+    padding:12px 36px 12px 14px;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+  #install b{color:var(--accent)}
+  #install button{position:absolute;top:6px;right:6px;background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer}
+
+  /* Toolbar */
+  #bar{position:absolute;z-index:1000;top:calc(10px + env(safe-area-inset-top));left:10px;right:60px;display:flex;gap:6px;
+    overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  #bar::-webkit-scrollbar{display:none}
+  #bar button,#panel button{flex:none;border:1px solid var(--line);background:var(--panel);color:var(--fg);
+    border-radius:10px;padding:8px 11px;font:inherit;cursor:pointer;white-space:nowrap;
+    backdrop-filter:blur(6px);box-shadow:0 2px 8px rgba(0,0,0,.35)}
+  #bar button:hover,#panel button:hover{border-color:var(--accent)}
+  #bar button.on{background:var(--accent);color:#1b1408;border-color:var(--accent);font-weight:600}
+  #area{flex:none;align-self:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:8px 11px;color:var(--muted);white-space:nowrap}
+  #area:empty{display:none}
+
+  /* Panel */
+  #panel{position:absolute;z-index:1000;left:10px;bottom:10px;width:min(440px,calc(100% - 20px));
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;
+    backdrop-filter:blur(8px);box-shadow:0 4px 18px rgba(0,0,0,.45)}
+  .now{display:flex;align-items:center;gap:12px}
+  #compass{width:62px;height:62px;flex:none}
+  #wTitle{font-size:17px;font-weight:650}
+  #wSub{color:var(--muted);font-size:13px;margin-top:2px}
+  #wObs{color:#9fd3ff;font-size:12px;margin-top:3px}
+  #wObs:empty{display:none}
+  .now .grow{flex:1;min-width:0}
+  #panel button.small{padding:6px 9px;box-shadow:none}
+  .time{display:flex;align-items:center;gap:10px;margin-top:10px}
+  #slider{flex:1;accent-color:var(--accent)}
+  #tLabel{min-width:86px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  #strip{display:flex;gap:4px;overflow-x:auto;margin-top:8px;padding-bottom:4px;scrollbar-width:thin}
+  .hr{flex:none;width:40px;text-align:center;border-radius:8px;padding:4px 0;cursor:pointer;
+    border:1px solid transparent;font-size:11px;color:var(--muted)}
+  .hr.sel{border-color:var(--accent);color:var(--fg)}
+  .hr svg{width:20px;height:20px;display:block;margin:2px auto}
+  .hr b{display:block;color:var(--fg);font-size:12px}
+  .opts{display:flex;gap:14px;align-items:center;margin-top:6px;color:var(--muted);font-size:12px;flex-wrap:wrap}
+  .opts label{display:flex;gap:5px;align-items:center;cursor:pointer}
+  #fetched{margin-left:auto}
+
+  #toast{position:absolute;z-index:1100;left:50%;top:60px;transform:translateX(-50%) translateY(-10px);
+    background:#111a14;border:1px solid var(--accent);color:var(--fg);padding:9px 14px;border-radius:10px;
+    opacity:0;pointer-events:none;transition:.2s;max-width:calc(100% - 32px)}
+  #toast.on{opacity:1;transform:translateX(-50%)}
+  .placing #map{cursor:crosshair}
+
+  /* Stand markers */
+  .stand-ic{display:flex;flex-direction:column;align-items:center}
+  .stand{width:26px;height:26px;border-radius:7px;background:#3b2a14;border:2px solid var(--accent);color:#fff;
+    font-weight:700;display:grid;place-items:center;box-shadow:0 1px 5px rgba(0,0,0,.6);font-size:13px}
+  .stand.t-kanzel{background:#5a3412}.stand.t-leiter{background:#2c3b1e}
+  .stand.t-bock{background:#4a1f1f}.stand.t-schirm{background:#24333a}
+  .lbl{margin-top:2px;white-space:nowrap;font-size:11px;background:rgba(0,0,0,.65);color:#fff;padding:0 5px;border-radius:4px}
+  .lbl:empty{display:none}
+
+  /* Popup */
+  .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#1d2a20;color:var(--fg)}
+  .leaflet-container a.leaflet-popup-close-button{color:var(--muted)}
+  .sp{display:grid;gap:7px;min-width:210px}
+  .sp label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+  .sp input,.sp select,.sp textarea{font:inherit;color:var(--fg);background:rgba(255,255,255,.07);
+    border:1px solid var(--line);border-radius:7px;padding:6px 8px;width:100%}
+  .sp select option{background:#1d2a20}
+  .sp .row{display:flex;align-items:center;gap:8px;justify-content:space-between}
+  .sp .wd{font-size:12px;color:var(--accent)}
+  .sp .del.armed{background:#c0392b;border-color:#e05a4a}
+  #bar button.armed{background:#c0392b;border-color:#e05a4a;color:#fff}
+  .sp .del{background:#5a1d1d;color:#fff;border:1px solid #8a3030;border-radius:7px;padding:6px 10px;cursor:pointer;font:inherit}
+
+  /* Login */
+  #login{position:fixed;inset:0;z-index:2000;background:var(--bg);display:grid;place-items:center;padding:20px}
+  #login[hidden]{display:none}
+  #login .box{width:min(340px,100%);display:grid;gap:12px}
+  #login h1{margin:0;font-size:22px;color:var(--accent)}
+  #login p{margin:0;color:var(--muted)}
+  #login form{display:grid;gap:8px}
+  #login form[hidden]{display:none}
+  #login input{font:inherit;font-size:16px;color:var(--fg);background:rgba(255,255,255,.07);border:1px solid var(--line);
+    border-radius:9px;padding:10px 12px;width:100%;-webkit-user-select:text;user-select:text}
+  #login button{font:inherit;border:1px solid var(--accent);background:var(--accent);color:#1b1408;font-weight:600;
+    border-radius:9px;padding:10px 12px;cursor:pointer}
+  #login button.alt{background:none;color:var(--muted);border-color:var(--line);font-weight:400}
+  #login button:disabled{opacity:.5}
+  .sp .ha{font-size:12px;color:var(--muted)}
+
+  @media (max-width:600px){
+    #panel{left:0;right:0;bottom:0;width:100%;border-radius:14px 14px 0 0;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+    #bar{left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top))}
+    #bar .t{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="bar">
+  <button id="bDraw" title="Reviergrenze zeichnen">✏️ <span class="t">Revier zeichnen</span></button>
+  <button id="bEdit" title="Reviergrenze bearbeiten">🛠 <span class="t">Bearbeiten</span></button>
+  <button id="bClear" title="Reviergrenze löschen">🗑 <span class="t">Revier löschen</span></button>
+  <button id="bStand" title="Ansitzeinrichtung setzen">➕ <span class="t">Sitz setzen</span></button>
+  <button id="bLocate" title="Mein Standort">📍 <span class="t">Standort</span></button>
+  <button id="bExport" title="Revier und Sitze als GeoJSON speichern">⬇️ <span class="t">Export</span></button>
+  <button id="bImport" title="GeoJSON laden">⬆️ <span class="t">Import</span></button>
+  <button id="bSync" title="Cloud-Abgleich – antippen zum Abgleichen">☁️ <span class="t">…</span></button>
+  <button id="bLogout" title="Abmelden">🚪 <span class="t">Abmelden</span></button>
+  <span id="area"></span>
+</div>
+
+<div id="login" hidden>
+  <div class="box">
+    <h1>Revier &amp; Wind</h1>
+    <p id="lMsg">Anmelden mit E-Mail-Code.</p>
+    <form id="fMail"><input type="email" id="lMail" autocomplete="email" required placeholder="E-Mail-Adresse"><button>Code senden</button></form>
+    <form id="fCode" hidden>
+      <input id="lCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" required placeholder="Code aus der E-Mail">
+      <button>Anmelden</button>
+      <button type="button" class="alt" id="lBack">Andere E-Mail / neuen Code</button>
+    </form>
+  </div>
+</div>
+
+<div id="panel">
+  <div class="now">
+    <svg id="compass" viewBox="0 0 60 60" aria-hidden="true">
+      <circle cx="30" cy="30" r="27" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.25)"/>
+      <text x="30" y="11" text-anchor="middle" font-size="8" fill="#a9b8a6">N</text>
+      <text x="52" y="33" text-anchor="middle" font-size="8" fill="#a9b8a6">O</text>
+      <text x="30" y="55" text-anchor="middle" font-size="8" fill="#a9b8a6">S</text>
+      <text x="8"  y="33" text-anchor="middle" font-size="8" fill="#a9b8a6">W</text>
+      <g id="arr" style="transform-origin:30px 30px;transition:transform .4s">
+        <path d="M30 13 L38 30 L32.5 28 L32.5 46 L27.5 46 L27.5 28 L22 30 Z" fill="#e0a526"/>
+      </g>
+    </svg>
+    <div class="grow">
+      <div id="wTitle">Wind wird geladen…</div>
+      <div id="wSub">&nbsp;</div>
+      <div id="wObs"></div>
+    </div>
+    <button id="bRefresh" class="small" title="Winddaten neu laden">⟳</button>
+  </div>
+  <div class="time">
+    <input type="range" id="slider" min="0" max="47" value="0" aria-label="Vorhersagezeit">
+    <span id="tLabel">Jetzt</span>
+  </div>
+  <div id="strip"></div>
+  <div class="opts">
+    <label><input type="checkbox" id="cCones" checked> Witterungskegel</label>
+    <label><input type="checkbox" id="cParts" checked> Windpfeile</label>
+    <span id="fetched"></span>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="install" hidden>
+  <button type="button" aria-label="Schließen">×</button>
+  Als App installieren: unten auf <b>Teilen</b> <span aria-hidden="true">⬆︎</span> tippen, dann <b>„Zum Home-Bildschirm“</b>.
+</div>
+<input type="file" id="file" accept=".json,.geojson,application/json,application/geo+json" hidden>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const D2R = Math.PI / 180;
+const DIRS = ['N','NNO','NO','ONO','O','OSO','SO','SSO','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const dirName = d => DIRS[Math.round((((d % 360) + 360) % 360) / 22.5) % 16];
+const TYPES = {
+  hochsitz:{l:'Hochsitz (offen)', c:'H'},
+  kanzel:  {l:'Kanzel', c:'K'},
+  leiter:  {l:'Ansitzleiter', c:'L'},
+  bock:    {l:'Drückjagdbock', c:'D'},
+  schirm:  {l:'Bodensitz / Schirm', c:'S'}
+};
+const REVIER_STYLE = {color:'#e0a526', weight:3, fillColor:'#e0a526', fillOpacity:.07};
+
+function toast(msg, ms = 2600){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), ms);
+}
+
+/* ---------- Speicher ---------- */
+// Jedes Revier-Polygon und jeder Sitz ist ein eigener Eintrag mit id + upd (Änderungszeit, ms).
+// queue: noch nicht hochgeladene Änderungen (fertige Tabellenzeilen), id → Zeile.
+const LS = 'revierwind.v2';
+let state = {reviere:[], stands:[], queue:{}, view:null, base:'OpenStreetMap'};
+try { const s = JSON.parse(localStorage.getItem(LS)); if (s) state = Object.assign(state, s); } catch(e) {}
+function save(){ try { localStorage.setItem(LS, JSON.stringify(state)); } catch(e) {} }
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function rowOf(kind, x, deleted){
+  return {id:x.id, kind, name:x.name || '', updated_at:new Date(x.upd).toISOString(), deleted:!!deleted,
+    data: kind === 'stand' ? {lat:x.lat, lng:x.lng, type:x.type, note:x.note || ''} : x.geom};
+}
+// Änderung lokal speichern und für den Abgleich vormerken
+function touch(kind, x, deleted){
+  x.upd = Math.max(Date.now(), (x.upd || 0) + 1);
+  state.queue[x.id] = rowOf(kind, x, deleted);
+  save(); queueSync(); setStatus();
+}
+
+/* ---------- Karte ---------- */
+const map = L.map('map', {zoomControl:false}).setView(state.view ? state.view.c : [51.1, 10.4], state.view ? state.view.z : 6);
+L.control.zoom({position:'topright'}).addTo(map);
+const bases = {
+  'OpenStreetMap': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {maxZoom:19, crossOrigin:'', attribution:'&copy; OpenStreetMap'}),
+  'Topografisch': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    {maxZoom:17, crossOrigin:'', attribution:'&copy; OpenStreetMap, SRTM | OpenTopoMap (CC-BY-SA)'}),
+  'Satellit': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    {maxZoom:19, crossOrigin:'', attribution:'Esri, Maxar, Earthstar Geographics'})
+};
+(bases[state.base] || bases['OpenStreetMap']).addTo(map);
+L.control.layers(bases, null, {position:'topright'}).addTo(map);
+map.on('baselayerchange', e => { state.base = e.name; save(); });
+map.on('moveend', () => { state.view = {c:[map.getCenter().lat, map.getCenter().lng], z:map.getZoom()}; save(); });
+
+new ResizeObserver(() => {
+  const mobile = innerWidth <= 600;
+  document.documentElement.style.setProperty('--panelH', mobile ? $('#panel').offsetHeight + 'px' : '0px');
+}).observe($('#panel'));
+
+map.pm.setLang('de');
+map.pm.setGlobalOptions({pathOptions:REVIER_STYLE, snappable:true});
+
+/* ---------- Revier ---------- */
+const revierGroup = L.featureGroup().addTo(map);
+const coneGroup = L.layerGroup().addTo(map);
+const standGroup = L.layerGroup().addTo(map);
+
+function hookRevier(l){
+  l.setStyle(REVIER_STYLE);
+  l.on('pm:edit pm:dragend pm:markerdragend pm:vertexremoved', saveRevier);
+  l.on('click', e => {   // Popup nur, wenn gerade nicht gezeichnet / Sitz gesetzt / bearbeitet wird
+    if (placing || map.pm.globalDrawModeEnabled() || map.pm.globalEditModeEnabled()) return;
+    L.popup({minWidth:220}).setLatLng(e.latlng).setContent(revierPopup(l)).openOn(map);
+  });
+}
+const revierOf = l => state.reviere.find(r => r.id === l._rid);
+const fmtHa = m2 => `${(m2 / 1e4).toLocaleString('de-DE', {maximumFractionDigits: m2 < 1e6 ? 1 : 0})} ha`;
+function layerArea(l){
+  let m2 = 0, r = l.getLatLngs();
+  const poly = rings => { m2 += ringArea(rings[0]); for (let i = 1; i < rings.length; i++) m2 -= ringArea(rings[i]); };
+  if (!Array.isArray(r[0])) m2 += ringArea(r);
+  else if (Array.isArray(r[0][0])) r.forEach(poly);   // MultiPolygon
+  else poly(r);
+  return m2;
+}
+function revierPopup(l){
+  const r = revierOf(l), el = document.createElement('div'); el.className = 'sp';
+  el.innerHTML = `<label>Name<input name="n" maxlength="40"></label>
+    <div class="row"><span class="ha">${fmtHa(layerArea(l))}</span><button class="del" type="button">Revier löschen</button></div>`;
+  const n = el.querySelector('[name=n]'); n.value = r ? r.name : '';
+  n.oninput = () => { if (r) { r.name = n.value; touch('revier', r); } };
+  armButton(el.querySelector('.del'), 'Wirklich löschen?', () => {
+    map.closePopup(); revierGroup.removeLayer(l);
+    if (r) { state.reviere = state.reviere.filter(x => x !== r); touch('revier', r, true); }
+    updateArea(); queueWind(600); toast(`„${r ? r.name : 'Revier'}“ gelöscht.`);
+  });
+  return el;
+}
+function ringArea(ring){ // m², sphärisch
+  let a = 0; const n = ring.length;
+  for (let i = 0; i < n; i++){
+    const p1 = ring[i], p2 = ring[(i + 1) % n];
+    a += (p2.lng - p1.lng) * D2R * (2 + Math.sin(p1.lat * D2R) + Math.sin(p2.lat * D2R));
+  }
+  return Math.abs(a * 6378137 * 6378137 / 2);
+}
+function updateArea(){
+  let m2 = 0, n = 0;
+  revierGroup.eachLayer(l => { m2 += layerArea(l); n++; });
+  $('#area').textContent = !n ? '' : n === 1 ? `Revier: ${fmtHa(m2)}` : `${n} Reviere: ${fmtHa(m2)}`;
+}
+// Nach Bearbeiten: geänderte Geometrien erkennen und vormerken
+function saveRevier(){
+  revierGroup.eachLayer(l => {
+    const r = revierOf(l); if (!r) return;
+    const g = l.toGeoJSON().geometry;
+    if (JSON.stringify(g) !== JSON.stringify(r.geom)) { r.geom = g; touch('revier', r); }
+  });
+  updateArea(); queueWind(600);
+}
+function addRevierLayer(r){
+  L.geoJSON(r.geom).eachLayer(l => { l._rid = r.id; revierGroup.addLayer(l); hookRevier(l); });
+}
+function removeRevierLayer(id){
+  revierGroup.eachLayer(l => { if (l._rid === id) revierGroup.removeLayer(l); });
+}
+function newRevier(geom, name){
+  const r = {id:newId(), name: name || `Revier ${state.reviere.length + 1}`, geom};
+  state.reviere.push(r); touch('revier', r);
+  return r;
+}
+
+$('#bDraw').onclick = () => {
+  stopPlacing();
+  if (map.pm.globalDrawModeEnabled()) { map.pm.disableDraw(); $('#bDraw').classList.remove('on'); return; }
+  map.pm.enableDraw('Polygon', {pathOptions:REVIER_STYLE, finishOn:null});
+  $('#bDraw').classList.add('on');
+  toast('Grenzpunkte antippen, zum Abschließen den ersten Punkt erneut antippen.', 4000);
+};
+map.on('pm:drawend', () => $('#bDraw').classList.remove('on'));
+map.on('pm:create', e => {
+  if (e.shape !== 'Polygon') return;
+  map.removeLayer(e.layer);
+  const r = newRevier(e.layer.toGeoJSON().geometry);
+  addRevierLayer(r); updateArea(); queueWind(600);
+  toast(`„${r.name}“ gespeichert. Antippen zum Umbenennen.`);
+});
+$('#bEdit').onclick = () => {
+  stopPlacing();
+  if (!revierGroup.getLayers().length && !map.pm.globalEditModeEnabled()) return toast('Noch kein Revier gezeichnet.');
+  map.pm.toggleGlobalEditMode();
+  const on = map.pm.globalEditModeEnabled();
+  $('#bEdit').classList.toggle('on', on);
+  if (on) toast('Eckpunkte ziehen. Mittelpunkte ziehen fügt Punkte hinzu, Rechtsklick entfernt einen.', 4000);
+  else saveRevier();
+};
+$('#bClear').addEventListener('click', e => {
+  if (!revierGroup.getLayers().length) { e.stopImmediatePropagation(); toast('Kein Revier vorhanden.'); }
+});
+armButton($('#bClear'), '🗑 Alle Reviere löschen?', () => {
+  if (map.pm.globalEditModeEnabled()) { map.pm.disableGlobalEditMode(); $('#bEdit').classList.remove('on'); }
+  revierGroup.clearLayers();
+  for (const r of state.reviere) touch('revier', r, true);
+  state.reviere = []; save(); updateArea(); queueWind(600);
+  toast('Alle Reviergrenzen gelöscht. Die Sitze bleiben erhalten.');
+});
+
+/* ---------- Ansitzeinrichtungen ---------- */
+const markers = new Map();
+let placing = false;
+let selected = null;   // ID des angeklickten Sitzes – Windanzeige bezieht sich dann auf ihn
+let popupWd = null;    // Wind-Zeile im offenen Sitz-Popup
+function stopPlacing(){ placing = false; document.body.classList.remove('placing'); $('#bStand').classList.remove('on'); }
+$('#bStand').onclick = () => {
+  if (placing) return stopPlacing();
+  if (map.pm.globalDrawModeEnabled()) map.pm.disableDraw();
+  placing = true; document.body.classList.add('placing'); $('#bStand').classList.add('on');
+  toast('Auf die Karte tippen, um den Sitz zu setzen.');
+};
+map.on('click', e => {
+  if (!placing) return;
+  stopPlacing();
+  const s = {id:newId(), lat:+e.latlng.lat.toFixed(6), lng:+e.latlng.lng.toFixed(6), type:'hochsitz',
+    name:`Sitz ${state.stands.length + 1}`, note:''};
+  state.stands.push(s); touch('stand', s);
+  addMarker(s).openPopup();
+  drawCones(); queueWind(600);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { stopPlacing(); if (map.pm.globalDrawModeEnabled()) map.pm.disableDraw(); }
+});
+
+// Zwei-Tipp-Bestätigung direkt am Knopf (confirm() wird in manchen Browsern/Web-Apps blockiert)
+function armButton(btn, armedText, action){
+  const orig = btn.innerHTML; let timer = null;
+  btn.addEventListener('click', e => {
+    e.preventDefault(); e.stopPropagation();
+    if (!btn.classList.contains('armed')) {
+      btn.classList.add('armed'); btn.textContent = armedText;
+      timer = setTimeout(() => { btn.classList.remove('armed'); btn.innerHTML = orig; }, 3500);
+      return;
+    }
+    clearTimeout(timer); btn.classList.remove('armed'); btn.innerHTML = orig;
+    action();
+  });
+}
+function esc(t){ return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function standIcon(s){
+  const t = TYPES[s.type] || TYPES.hochsitz;
+  return L.divIcon({className:'stand-ic', iconSize:[26,26], iconAnchor:[13,13], popupAnchor:[0,-12],
+    html:`<div class="stand t-${s.type}">${t.c}</div><div class="lbl">${esc(s.name || '')}</div>`});
+}
+function addMarker(s){
+  const m = L.marker([s.lat, s.lng], {icon:standIcon(s), draggable:true, pmIgnore:true, autoPan:true}).addTo(standGroup);
+  m.bindPopup(() => standPopup(s, m), {minWidth:220});
+  m.on('popupopen', () => { selected = s.id; if (wind) buildStrip(); });
+  m.on('popupclose', () => { if (selected === s.id) { selected = null; popupWd = null; if (wind) buildStrip(); } });
+  m.on('dragend', () => { const p = m.getLatLng(); s.lat = +p.lat.toFixed(6); s.lng = +p.lng.toFixed(6); touch('stand', s); drawCones(); if (wind && selected === s.id) buildStrip(); });
+  markers.set(s.id, m);
+  return m;
+}
+function standPopup(s, m){
+  const el = document.createElement('div'); el.className = 'sp';
+  el.innerHTML = `
+    <label>Name<input name="n" maxlength="40"></label>
+    <label>Typ<select name="t">${Object.entries(TYPES).map(([k,v]) => `<option value="${k}">${v.l}</option>`).join('')}</select></label>
+    <label>Notiz<textarea name="o" rows="2" placeholder="z. B. Wechsel von Nordost, gut bei W-Wind"></textarea></label>
+    <div class="row"><span class="wd"></span><button class="del" type="button">Entfernen</button></div>`;
+  const n = el.querySelector('[name=n]'), t = el.querySelector('[name=t]'), o = el.querySelector('[name=o]');
+  n.value = s.name; t.value = s.type; o.value = s.note;
+  const upd = () => { s.name = n.value; s.type = t.value; s.note = o.value; touch('stand', s); m.setIcon(standIcon(s)); };
+  n.oninput = upd; t.onchange = upd; o.oninput = upd;
+  popupWd = el.querySelector('.wd');
+  armButton(el.querySelector('.del'), 'Wirklich entfernen?', () => {
+    m.closePopup(); removeStand(s); touch('stand', s, true);
+    toast(`„${s.name || 'Sitz'}“ entfernt.`);
+  });
+  return el;
+}
+function removeStand(s){
+  state.stands = state.stands.filter(x => x.id !== s.id);
+  const m = markers.get(s.id); if (m) { standGroup.removeLayer(m); markers.delete(s.id); }
+  if (selected === s.id) selected = null;
+  drawCones();
+}
+
+/* ---------- Witterungskegel ---------- */
+function offset(lat, lng, bearing, m){
+  const b = bearing * D2R;
+  return [lat + m * Math.cos(b) / 111320, lng + m * Math.sin(b) / (111320 * Math.cos(lat * D2R))];
+}
+function drawCones(){
+  coneGroup.clearLayers();
+  if (!field || !$('#cCones').checked) return;
+  for (const s of state.stands){
+    const w = sample(s.lat, s.lng);
+    const to = (w.d + 180) % 360;
+    const half = w.s < 5 ? 45 : w.s < 12 ? 28 : 18; // schwacher Wind = Witterung streut mehr
+    const len = 300 + Math.min(w.s, 30) * 8;
+    const pts = [[s.lat, s.lng]];
+    for (let a = -half; a <= half; a += half / 6) pts.push(offset(s.lat, s.lng, to + a, len));
+    L.polygon(pts, {pmIgnore:true, interactive:false, stroke:true, weight:2, color:'#ff6a1a',
+      fillColor:'#ff8a3d', fillOpacity:.32, dashArray:'5 4'}).addTo(coneGroup);
+  }
+}
+$('#cCones').onchange = drawCones;
+
+/* ---------- Wind (Open-Meteo) ---------- */
+let wind = null;   // Rohdaten
+let field = null;  // Werte zum gewählten Zeitpunkt pro Rasterpunkt
+let tIdx = 0;      // 0 = jetzt, n = +n Stunden
+let fetchTimer, lastBoundsKey = '';
+
+function queueWind(ms = 900){ clearTimeout(fetchTimer); fetchTimer = setTimeout(fetchWind, ms); }
+function areaBounds(){
+  // Revier nur verwenden, wenn es im sichtbaren Kartenausschnitt liegt – sonst gilt der Ausschnitt
+  // Sitze zählen mit, damit auch Sitze außerhalb der Grenze im Windraster liegen
+  if (!revierGroup.getLayers().length && !state.stands.length) return null;
+  const rb = revierGroup.getLayers().length ? L.latLngBounds(revierGroup.getBounds().getSouthWest(), revierGroup.getBounds().getNorthEast()) : null;
+  let b = rb;
+  for (const s of state.stands) {
+    if (!rb && !map.getBounds().contains([s.lat, s.lng])) continue; // ohne Revier nur sichtbare Sitze
+    b = b ? b.extend([s.lat, s.lng]) : L.latLngBounds([s.lat, s.lng], [s.lat, s.lng]);
+  }
+  return b && map.getBounds().intersects(b) ? b : null;
+}
+async function fetchWind(force){
+  const rb = areaBounds();
+  const b = (rb || map.getBounds()).pad(rb ? 0.4 : 0);
+  const n = rb ? 3 : 4;
+  const key = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map(v => v.toFixed(3)).join(',');
+  if (!force && key === lastBoundsKey && wind && Date.now() - wind.at < 15 * 60e3) return;
+  const pts = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++){
+    pts.push({
+      lat: b.getSouth() + (b.getNorth() - b.getSouth()) * (i + .5) / n,
+      lng: b.getWest() + (b.getEast() - b.getWest()) * (j + .5) / n
+    });
+  }
+  const vars = 'wind_speed_10m,wind_direction_10m,wind_gusts_10m';
+  const url = 'https://api.open-meteo.com/v1/forecast'
+    + '?latitude=' + pts.map(p => p.lat.toFixed(4)).join(',')
+    + '&longitude=' + pts.map(p => p.lng.toFixed(4)).join(',')
+    + `&current=${vars}&hourly=${vars}&forecast_days=3&timeformat=unixtime&timezone=auto&wind_speed_unit=kmh`;
+  $('#bRefresh').disabled = true;
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    let j = await r.json(); if (!Array.isArray(j)) j = [j];
+    const times = j[0].hourly.time;
+    const now = Date.now() / 1000;
+    let start = 0; while (start + 1 < times.length && times[start + 1] <= now) start++;
+    wind = {
+      at: Date.now(), pts, times, start,
+      cur: j.map(x => ({s:x.current.wind_speed_10m, d:x.current.wind_direction_10m, g:x.current.wind_gusts_10m})),
+      h: j.map(x => ({s:x.hourly.wind_speed_10m, d:x.hourly.wind_direction_10m, g:x.hourly.wind_gusts_10m}))
+    };
+    lastBoundsKey = key;
+    const max = Math.min(48, times.length - start - 1);
+    $('#slider').max = max; if (tIdx > max) tIdx = max; $('#slider').value = tIdx;
+    $('#fetched').textContent = 'Stand ' + new Date().toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'}) + ' · Open-Meteo / DWD';
+    buildField(); buildStrip();
+    fetchStation();
+  } catch(e) {
+    console.error(e);
+    toast('Winddaten konnten nicht geladen werden. Internetverbindung prüfen.');
+    if (!wind) $('#wTitle').textContent = 'Keine Winddaten';
+  } finally { $('#bRefresh').disabled = false; }
+}
+// Gemessener Wind der nächstgelegenen DWD-Station (über Bright Sky, kostenlos)
+async function fetchStation(){
+  const c = centerLL();
+  try {
+    const j = await fetch(`https://api.brightsky.dev/current_weather?lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}`).then(r => r.json());
+    const w = j.weather || {};
+    const d = w.wind_direction_10 != null ? w.wind_direction_10 : w.wind_direction_60;
+    const s = w.wind_speed_10 != null ? w.wind_speed_10 : w.wind_speed_60;
+    const src = (j.sources || []).find(x => x.id === (w.source_id || (w.fallback_source_ids || {}).wind_direction_10)) || (j.sources || [])[0] || {};
+    if (d == null || s == null) { $('#wObs').textContent = ''; return; }
+    const km = src.distance != null ? ` (${(src.distance / 1000).toFixed(0)} km)` : '';
+    const t = w.timestamp ? new Date(w.timestamp).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'}) : '';
+    $('#wObs').textContent = `Gemessen: aus ${dirName(d)} · ${Math.round(s)} km/h – DWD ${src.station_name || 'Station'}${km}, ${t} Uhr`;
+  } catch(e) { $('#wObs').textContent = ''; }
+}
+function pointVals(i, t){
+  if (t === 0) return wind.cur[i];
+  const k = wind.start + t, h = wind.h[i];
+  return {s:h.s[k], d:h.d[k], g:h.g[k]};
+}
+function toUV(o){ const r = o.d * D2R; return {u:-o.s * Math.sin(r), v:-o.s * Math.cos(r), g:o.g}; }
+function fromUV(u, v, g){ return {u, v, g, s:Math.hypot(u, v), d:(Math.atan2(-u, -v) / D2R + 360) % 360}; }
+function weights(lat, lng){
+  const c = Math.cos(lat * D2R);
+  const ws = wind.pts.map(p => { const dx = (p.lng - lng) * c, dy = p.lat - lat, d2 = dx*dx + dy*dy; return d2 < 1e-12 ? 1e12 : 1 / d2; });
+  const sum = ws.reduce((a, b) => a + b, 0);
+  return ws.map(w => w / sum);
+}
+function buildField(){
+  field = wind.pts.map((p, i) => Object.assign({lat:p.lat, lng:p.lng}, toUV(pointVals(i, tIdx))));
+  updateInfo(); drawCones();
+  for (const p of parts) p.k = 0; // Partikel neu abtasten
+}
+function sample(lat, lng){
+  const w = weights(lat, lng); let u = 0, v = 0, g = 0;
+  field.forEach((f, i) => { u += w[i] * f.u; v += w[i] * f.v; g += w[i] * f.g; });
+  return fromUV(u, v, g);
+}
+function centerLL(){ const b = areaBounds(); return b ? b.getCenter() : map.getCenter(); }
+function selStand(){ return selected ? state.stands.find(x => x.id === selected) : null; }
+function focusLL(){ const s = selStand(); return s ? L.latLng(s.lat, s.lng) : centerLL(); }
+function timeLabel(t){
+  if (t === 0) return 'Jetzt';
+  return new Date(wind.times[wind.start + t] * 1000).toLocaleString('de-DE', {weekday:'short', hour:'2-digit', minute:'2-digit'});
+}
+function updateInfo(){
+  const c = focusLL(), w = sample(c.lat, c.lng), st = selStand();
+  const pre = st ? `${st.name || 'Sitz'}: ` : '';
+  $('#arr').style.transform = `rotate(${(w.d + 180) % 360}deg)`;
+  if (w.s < 2) {
+    $('#wTitle').textContent = `${pre}nahezu windstill (${w.s.toFixed(0)} km/h)`;
+    $('#wSub').textContent = 'Witterung steht oder dreht, Thermik beachten';
+  } else {
+    $('#wTitle').textContent = `${pre}Wind aus ${dirName(w.d)} · ${Math.round(w.s)} km/h`;
+    $('#wSub').textContent = `Böen ${Math.round(w.g)} km/h · Witterung zieht nach ${dirName(w.d + 180)} (${Math.round(w.d)}°)`;
+  }
+  if (popupWd) {
+    popupWd.textContent = w.s < 2
+      ? `${timeLabel(tIdx)}: fast windstill, Witterung steht`
+      : `${timeLabel(tIdx)}: aus ${dirName(w.d)}, ${Math.round(w.s)} km/h (Böen ${Math.round(w.g)}) → Witterung nach ${dirName(w.d + 180)}`;
+  }
+  $('#tLabel').textContent = timeLabel(tIdx);
+  document.querySelectorAll('.hr').forEach(el => el.classList.toggle('sel', +el.dataset.t === tIdx));
+}
+function buildStrip(){
+  const c = focusLL(), w = weights(c.lat, c.lng), max = +$('#slider').max;
+  const out = [];
+  for (let t = 0; t <= max; t++){
+    let u = 0, v = 0, g = 0;
+    wind.pts.forEach((_, i) => { const o = toUV(pointVals(i, t)); u += w[i]*o.u; v += w[i]*o.v; g += w[i]*o.g; });
+    const r = fromUV(u, v, g);
+    const lab = t === 0 ? 'jetzt' : new Date(wind.times[wind.start + t] * 1000).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
+    const col = r.s < 8 ? '#cfe3c9' : r.s < 20 ? '#e0a526' : '#ff6b3d';
+    out.push(`<div class="hr" data-t="${t}" title="${timeLabel(t)}: aus ${dirName(r.d)}, ${Math.round(r.s)} km/h, Böen ${Math.round(r.g)}">${lab}
+      <svg viewBox="0 0 20 20"><path d="M10 2 L15 11 L11.5 10 L11.5 18 L8.5 18 L8.5 10 L5 11 Z" fill="${col}" transform="rotate(${(r.d + 180) % 360} 10 10)"/></svg>
+      <b>${Math.round(r.s)}</b></div>`);
+  }
+  $('#strip').innerHTML = out.join('');
+  updateInfo();
+  const sel = $('#strip .hr.sel'); if (sel) sel.scrollIntoView({block:'nearest', inline:'center'});
+}
+$('#strip').onclick = e => { const h = e.target.closest('.hr'); if (!h) return; tIdx = +h.dataset.t; $('#slider').value = tIdx; buildField(); };
+$('#slider').oninput = () => { tIdx = +$('#slider').value; if (wind) { buildField(); const s = $('#strip .hr.sel'); if (s) s.scrollIntoView({block:'nearest', inline:'center'}); } };
+$('#bRefresh').onclick = () => fetchWind(true);
+map.on('moveend', () => { queueWind(1200); if (wind) updateInfo(); });
+setInterval(() => fetchWind(true), 30 * 60e3);
+
+/* ---------- Animierte Windpfeile ---------- */
+const pane = map.createPane('windPane');
+pane.style.zIndex = 450; pane.style.pointerEvents = 'none';
+const cv = document.createElement('canvas'); pane.appendChild(cv);
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, layerPos = L.point(0, 0), parts = [];
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+function spawn(p){ p.x = Math.random() * W; p.y = Math.random() * H; p.age = 0; p.life = 70 + Math.random() * 110; p.k = 0; return p; }
+function resetCanvas(){
+  const s = map.getSize(); W = s.x; H = s.y;
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  layerPos = map.containerPointToLayerPoint([0, 0]);
+  L.DomUtil.setPosition(cv, layerPos);
+  const n = Math.min(450, Math.round(W * H / 4500));
+  parts = Array.from({length:n}, () => { const p = spawn({}); p.age = Math.random() * p.life; return p; });
+  cv.style.display = '';
+}
+map.on('zoomstart', () => { cv.style.display = 'none'; });
+map.on('moveend resize', resetCanvas);
+resetCanvas();
+$('#cParts').onchange = () => { pane.style.display = $('#cParts').checked ? '' : 'none'; };
+
+const K = 0.05; // px pro Frame je km/h
+function frame(){
+  requestAnimationFrame(frame);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (!field || !$('#cParts').checked || cv.style.display === 'none') return;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const p of parts){
+    if (p.age >= p.life) spawn(p);
+    if (p.k-- <= 0){
+      const ll = map.layerPointToLatLng(L.point(layerPos.x + p.x, layerPos.y + p.y));
+      const w = sample(ll.lat, ll.lng);
+      p.dx = w.u * K; p.dy = -w.v * K; p.s = w.s; p.k = 25;
+    }
+    p.x += p.dx; p.y += p.dy; p.age++;
+    if (p.x < -20 || p.y < -20 || p.x > W + 20 || p.y > H + 20) { spawn(p); continue; }
+    const a = Math.min(1, p.age / 18, (p.life - p.age) / 18);
+    if (a <= 0) continue;
+    const ang = Math.atan2(p.dy, p.dx);
+    const len = 7 + Math.min(p.s, 40) * 0.18, hd = 4;
+    const cx = Math.cos(ang), sy = Math.sin(ang);
+    const tx = p.x - cx * len, ty = p.y - sy * len;
+    const h1x = p.x - Math.cos(ang - 0.55) * hd, h1y = p.y - Math.sin(ang - 0.55) * hd;
+    const h2x = p.x - Math.cos(ang + 0.55) * hd, h2y = p.y - Math.sin(ang + 0.55) * hd;
+    const path = () => { ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(p.x, p.y); ctx.moveTo(h1x, h1y); ctx.lineTo(p.x, p.y); ctx.lineTo(h2x, h2y); };
+    ctx.globalAlpha = a * .55; ctx.strokeStyle = '#000'; ctx.lineWidth = 3.2; path(); ctx.stroke();
+    ctx.globalAlpha = a; ctx.strokeStyle = p.s < 8 ? '#f2f7ee' : p.s < 20 ? '#ffd166' : '#ff7b4a'; ctx.lineWidth = 1.6; path(); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+requestAnimationFrame(frame);
+
+/* ---------- Standort ---------- */
+let meMarker;
+$('#bLocate').onclick = () => map.locate({setView:true, maxZoom:16, enableHighAccuracy:true});
+map.on('locationfound', e => {
+  if (meMarker) map.removeLayer(meMarker);
+  meMarker = L.circleMarker(e.latlng, {radius:7, color:'#fff', weight:2, fillColor:'#2f8cff', fillOpacity:1, pmIgnore:true}).addTo(map);
+});
+map.on('locationerror', () => toast('Standort nicht verfügbar.'));
+
+/* ---------- Export / Import ---------- */
+$('#bExport').onclick = () => {
+  const fc = {type:'FeatureCollection', features:[]};
+  for (const r of state.reviere) fc.features.push({type:'Feature', geometry:r.geom, properties:{kind:'revier', id:r.id, name:r.name}});
+  for (const s of state.stands) fc.features.push({type:'Feature', geometry:{type:'Point', coordinates:[s.lng, s.lat]},
+    properties:{kind:'stand', id:s.id, type:s.type, name:s.name, note:s.note}});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(fc, null, 1)], {type:'application/geo+json'}));
+  a.download = 'revier.geojson'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('#bImport').onclick = () => $('#file').click();
+$('#file').onchange = async () => {
+  const f = $('#file').files[0]; if (!f) return; $('#file').value = '';
+  try {
+    const gj = JSON.parse(await f.text());
+    const feats = gj.type === 'FeatureCollection' ? gj.features : gj.type === 'Feature' ? [gj] : [{type:'Feature', geometry:gj, properties:{}}];
+    const polys = feats.filter(x => x.geometry && /Polygon/.test(x.geometry.type));
+    const points = feats.filter(x => x.geometry && x.geometry.type === 'Point');
+    if (polys.length) { // ersetzt vorhandene Reviere (vorher ggf. exportieren)
+      revierGroup.clearLayers();
+      for (const r of state.reviere) touch('revier', r, true);
+      state.reviere = [];
+      for (const x of polys) addRevierLayer(newRevier(x.geometry, x.properties && x.properties.name));
+      updateArea(); queueWind(600);
+    }
+    for (const x of points){
+      const p = x.properties || {};
+      const s = {id:newId(), lat:x.geometry.coordinates[1], lng:x.geometry.coordinates[0],
+        type: TYPES[p.type] ? p.type : 'hochsitz', name: p.name || `Sitz ${state.stands.length + 1}`, note: p.note || ''};
+      state.stands.push(s); addMarker(s); touch('stand', s);
+    }
+    drawCones();
+    const b = revierGroup.getLayers().length ? revierGroup.getBounds() : null;
+    if (b) map.fitBounds(b, {padding:[30, 30]});
+    toast(`Importiert: ${polys.length} Fläche(n), ${points.length} Sitz(e).`);
+  } catch(e) { toast('Datei konnte nicht gelesen werden (GeoJSON erwartet).'); }
+};
+
+/* ---------- App / Offline ---------- */
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));
+}
+(() => {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  let seen = false; try { seen = localStorage.getItem('rw.installHint') === '1'; } catch(e) {}
+  if (ios && !standalone && !seen) {
+    $('#install').hidden = false;
+    $('#install button').onclick = () => { $('#install').hidden = true; try { localStorage.setItem('rw.installHint', '1'); } catch(e) {} };
+  }
+})();
+window.addEventListener('online', () => { fetchWind(true); queueSync(300); });
+window.addEventListener('offline', setStatus);
+// iPhone pausiert Apps im Hintergrund: beim Zurückkehren neu laden, wenn Daten älter als 10 Minuten
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (!wind || Date.now() - wind.at > 10 * 60e3) fetchWind(true);
+  queueSync(300);
+});
+setInterval(() => { if (document.visibilityState === 'visible') queueSync(0); }, 2 * 60e3);
+
+/* ---------- Cloud-Abgleich (Supabase) ---------- */
+// Local-first: alles wird sofort lokal gespeichert. Abgleich: erst Cloud lesen und einmischen
+// (neuere Änderung gewinnt, auch gegenüber noch nicht hochgeladenen lokalen), dann Warteschlange hochladen.
+const SB_URL = 'https://cwbxqfkunnedsokdgwli.supabase.co';
+const SB_KEY = 'sb_publishable_RwXmOIfTyLZfIpJ7n0p1ww_wnxkoUwx';
+const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY,
+  {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:false}}) : null;
+let session = null, syncing = false, again = false, syncErr = null, syncTimer;
+
+function queueSync(ms = 1500){ clearTimeout(syncTimer); syncTimer = setTimeout(sync, ms); }
+function pending(){ return Object.keys(state.queue).length; }
+function setStatus(){
+  const n = pending(), b = $('#bSync');
+  let ic = '☁️', t;
+  if (!sb) { ic = '📴'; t = n ? `offline · ${n} ausstehend` : 'offline'; }
+  else if (!session) t = 'nicht angemeldet';
+  else if (!navigator.onLine) { ic = '📴'; t = n ? `offline · ${n} ausstehend` : 'offline'; }
+  else if (syncing) t = 'gleicht ab…';
+  else if (syncErr) { ic = '⚠️'; t = n ? `Fehler · ${n} ausstehend` : 'Abgleich-Fehler'; }
+  else if (n) t = `${n} ausstehend`;
+  else t = 'synchronisiert';
+  b.innerHTML = `${ic} <span class="t">${esc(t)}</span>`;
+  b.title = syncErr ? 'Fehler: ' + syncErr + ' – antippen zum Wiederholen' : 'Cloud-Abgleich – antippen zum Abgleichen';
+}
+$('#bSync').onclick = () => { if (!session) return; syncErr = null; sync(); };
+
+async function sync(){
+  if (!sb || !session || !navigator.onLine) return setStatus();
+  if (syncing) { again = true; return; }
+  syncing = true; setStatus();
+  try {
+    const {data, error} = await sb.from('features').select('id,kind,name,data,updated_at,deleted');
+    if (error) throw error;
+    let changed = false;
+    for (const r of data) changed = applyRemote(r) || changed;
+    if (changed) { save(); updateArea(); drawCones(); queueWind(600); }
+    const rows = Object.values(state.queue);
+    if (rows.length) {
+      const {error:e2} = await sb.from('features').upsert(rows);
+      if (e2) throw e2;
+      for (const r of rows) if (state.queue[r.id] === r) delete state.queue[r.id];  // während des Uploads geänderte bleiben
+      save();
+    }
+    syncErr = null;
+  } catch(e) {
+    console.warn('Sync', e); syncErr = (e && e.message) || String(e);
+  }
+  syncing = false; setStatus();
+  if (again) { again = false; queueSync(300); }
+}
+
+// Eine Zeile aus der Cloud einmischen; true, wenn sich lokal etwas geändert hat
+function applyRemote(r){
+  const t = Date.parse(r.updated_at), q = state.queue[r.id];
+  if (q) { if (Date.parse(q.updated_at) >= t) return false; delete state.queue[r.id]; } // Cloud ist neuer
+  const d = r.data || {};
+  if (r.kind === 'stand') {
+    const s = state.stands.find(x => x.id === r.id);
+    if (s && (s.upd || 0) >= t) return false;
+    if (r.deleted) { if (!s) return false; markers.get(s.id) && markers.get(s.id).closePopup(); removeStand(s); return true; }
+    const v = {lat:d.lat, lng:d.lng, type: TYPES[d.type] ? d.type : 'hochsitz', name:r.name || '', note:d.note || '', upd:t};
+    if (s) {
+      Object.assign(s, v);
+      const m = markers.get(s.id); if (m) { m.setLatLng([s.lat, s.lng]); m.setIcon(standIcon(s)); }
+    } else { const ns = {id:r.id, ...v}; state.stands.push(ns); addMarker(ns); }
+    return true;
+  }
+  if (r.kind === 'revier') {
+    const x = state.reviere.find(y => y.id === r.id);
+    if (x && (x.upd || 0) >= t) return false;
+    if (r.deleted) { if (!x) return false; state.reviere = state.reviere.filter(y => y !== x); removeRevierLayer(x.id); return true; }
+    if (x) {
+      const geoChanged = JSON.stringify(x.geom) !== JSON.stringify(r.data);
+      Object.assign(x, {name:r.name || '', geom:r.data, upd:t});
+      if (geoChanged) { removeRevierLayer(x.id); addRevierLayer(x); }
+    } else { const nr = {id:r.id, name:r.name || '', geom:r.data, upd:t}; state.reviere.push(nr); addRevierLayer(nr); }
+    return true;
+  }
+  return false;
+}
+
+/* ---------- Anmeldung (E-Mail + Code) ---------- */
+let loginMail = '';
+function showLogin(on){ $('#login').hidden = !on; }
+$('#fMail').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('#fMail button'); btn.disabled = true;
+  loginMail = $('#lMail').value.trim();
+  const {error} = await sb.auth.signInWithOtp({email:loginMail});
+  btn.disabled = false;
+  if (error) { $('#lMsg').textContent = 'Fehler: ' + error.message; return; }
+  $('#lMsg').textContent = `Code wurde an ${loginMail} geschickt.`;
+  $('#fMail').hidden = true; $('#fCode').hidden = false; $('#lCode').value = ''; $('#lCode').focus();
+};
+$('#fCode').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('#fCode button'); btn.disabled = true;
+  const {error} = await sb.auth.verifyOtp({email:loginMail, token:$('#lCode').value.trim(), type:'email'});
+  btn.disabled = false;
+  if (error) $('#lMsg').textContent = 'Code ungültig oder abgelaufen: ' + error.message;
+};
+$('#lBack').onclick = () => { $('#fCode').hidden = true; $('#fMail').hidden = false; $('#lMsg').textContent = 'Anmelden mit E-Mail-Code.'; };
+
+armButton($('#bLogout'), '🚪 Abmelden?', async () => {
+  if (pending() && !confirmLogout) { confirmLogout = true; toast(`${pending()} Änderung(en) noch nicht in der Cloud – nochmal „Abmelden“ zum Verwerfen.`, 4000); return; }
+  try { await sb.auth.signOut({scope:'local'}); } catch(e) {}
+  try { localStorage.removeItem(LS); } catch(e) {}
+  location.reload();
+});
+let confirmLogout = false;
+
+if (sb) {
+  sb.auth.onAuthStateChange((ev, s) => {
+    session = s; showLogin(!s); setStatus();
+    if (s && (ev === 'INITIAL_SESSION' || ev === 'SIGNED_IN')) queueSync(300);
+  });
+} else {
+  // Bibliothek nicht geladen (z. B. erster Start offline): mit gespeicherter Anmeldung trotzdem lokal arbeiten
+  let has = false; try { has = !!localStorage.getItem('sb-cwbxqfkunnedsokdgwli-auth-token'); } catch(e) {}
+  showLogin(!has);
+  if (!has) { $('#lMsg').textContent = 'Anmeldedienst nicht erreichbar – bitte mit Internet erneut öffnen.'; $('#fMail').hidden = true; }
+}
+
+/* ---------- Start ---------- */
+state.reviere.forEach(addRevierLayer); updateArea();
+if (state.reviere.length && !state.view) map.fitBounds(revierGroup.getBounds(), {padding:[30, 30]});
+state.stands.forEach(addMarker);
+setStatus();
+fetchWind(true);
+})();
+</script>
+</body>
+</html>
