@@ -32,7 +32,8 @@
   body.night .leaflet-control-zoom a,body.night .leaflet-control-layers{filter:grayscale(1) sepia(1) hue-rotate(-50deg) saturate(5) brightness(.5)}
   body.night .leaflet-control-attribution{display:none}
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.4 var(--uf);overflow:hidden}
+  html,body{margin:0;height:var(--appH,100%);background:var(--bg);color:var(--fg);font:15px/1.4 var(--uf);overflow:hidden}
+  body{position:relative}
   html,body{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
   button{font:inherit;color:inherit}
   :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -329,6 +330,17 @@ function touch(kind, x, deleted){
 /* ---------- Karte ---------- */
 const map = L.map('map', {zoomControl:false}).setView(state.view ? state.view.c : [51.1, 10.4], state.view ? state.view.z : 6);
 L.control.zoom({position:'topright'}).addTo(map);
+// iOS-Home-Bildschirm-App mit durchsichtiger Statusleiste meldet die Höhe zu kurz → volle Bildschirmhöhe setzen
+function fitHeight(){
+  if (navigator.standalone !== true) { document.documentElement.style.removeProperty('--appH'); return; }
+  const portrait = matchMedia('(orientation: portrait)').matches;
+  const h = portrait ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
+  document.documentElement.style.setProperty('--appH', h + 'px');
+  map.invalidateSize();
+}
+addEventListener('resize', fitHeight);
+addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
+fitHeight();
 const bases = {
   'OpenStreetMap': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     {maxZoom:19, crossOrigin:'', attribution:'&copy; OpenStreetMap'}),
@@ -969,7 +981,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 8;
+const APP_VERSION = 9;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadCtrl = !!navigator.serviceWorker.controller;
