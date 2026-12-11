@@ -329,7 +329,7 @@
   <div class="sh">
     <div class="sh-head"><h2>Strecke</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
     <div id="sSum"></div>
-    <button class="kgo alt" id="sExport" type="button">Strecke als Tabelle sichern (CSV)</button>
+    <button class="kgo alt" id="sExport" type="button">Strecke sichern (ZIP mit Fotos)</button>
     <div id="sList"></div>
   </div>
 </div>
@@ -1164,25 +1164,71 @@ async function renderStrecke(){
   $('#sList').querySelectorAll('[data-del]').forEach(b => armButton(b, 'Wirklich löschen?', async () => {
     await kTx('readwrite', s => s.delete(sItems[+b.dataset.del].id)); updateKillCount(); renderStrecke();
   }));
+  prepZip();
 }
 $('#sList').addEventListener('click', e => { const b = e.target.closest('[data-share]'); if (b) shareKill(sItems[+b.dataset.share]); });
-// Sicherung: alle Abschüsse als CSV (Semikolon, UTF-8 mit BOM → öffnet sauber in Excel/Numbers)
+// Sicherung: ZIP mit Strecke.csv + fotos/ (ZIP ohne Kompression, ohne Bibliothek).
+// Wird beim Öffnen der Strecke vorbereitet, damit das Teilen direkt im Tipp starten kann (iOS).
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8){ let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(files){
+  const enc = new TextEncoder(), parts = [], central = [], d = new Date();
+  const dt = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const dd = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+    lh.setUint16(10, dt, true); lh.setUint16(12, dd, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, sz, true); lh.setUint32(22, sz, true); lh.setUint16(26, nm.length, true);
+    parts.push(lh.buffer, nm, f.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+    ch.setUint16(12, dt, true); ch.setUint16(14, dd, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, sz, true); ch.setUint32(24, sz, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+    central.push(ch.buffer, nm);
+    off += 30 + nm.length + sz;
+  }
+  const cd = central.reduce((n, p) => n + p.byteLength, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cd, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, end.buffer], {type:'application/zip'});
+}
+let sZip = null, sZipBusy = false;
+async function prepZip(){
+  sZip = null; if (!sItems.length) return;
+  sZipBusy = true;
+  try {
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const num = (v, d) => v == null ? '' : v.toFixed(d).replace('.', ',');
+    const rows = [['Datum', 'Uhrzeit', 'Tierart', 'Geschlecht', 'Gewicht kg', 'Revier', 'Sitz', 'Breite', 'Länge', 'Karte', 'Foto']];
+    const files = [], used = {};
+    for (const k of [...sItems].reverse()) {
+      const t = new Date(k.ts), day = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+      let foto = '';
+      if (k.photo) {
+        const base = day + '_' + k.art; used[base] = (used[base] || 0) + 1;
+        foto = 'fotos/' + base + '_' + used[base] + '.jpg';
+        files.push({name: foto, data: new Uint8Array(await k.photo.arrayBuffer())});
+      }
+      rows.push([t.toLocaleDateString('de-DE'), t.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'}), artName(k.art), sexName(k.sex),
+        k.kg ? String(k.kg).replace('.', ',') : '', k.revier, k.sitz, num(k.lat, 5), num(k.lng, 5),
+        k.lat != null ? `https://maps.google.com/?q=${k.lat.toFixed(5)},${k.lng.toFixed(5)}` : '', foto]);
+    }
+    const csv = '\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n');
+    files.unshift({name: 'Strecke.csv', data: new TextEncoder().encode(csv)});
+    const name = 'Strecke-' + new Date().toISOString().slice(0, 10) + '.zip';
+    sZip = new File([makeZip(files)], name, {type:'application/zip'});
+  } catch(e) { console.warn('ZIP', e); }
+  sZipBusy = false;
+}
 $('#sExport').onclick = () => {
   if (!sItems.length) return toast('Noch keine Abschüsse erfasst.');
-  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  const num = (v, d) => v == null ? '' : v.toFixed(d).replace('.', ',');
-  const rows = [['Datum', 'Uhrzeit', 'Tierart', 'Geschlecht', 'Gewicht kg', 'Revier', 'Sitz', 'Breite', 'Länge', 'Karte']];
-  for (const k of [...sItems].reverse()) {
-    const t = new Date(k.ts);
-    rows.push([t.toLocaleDateString('de-DE'), t.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'}), artName(k.art), sexName(k.sex),
-      k.kg ? String(k.kg).replace('.', ',') : '', k.revier, k.sitz, num(k.lat, 5), num(k.lng, 5),
-      k.lat != null ? `https://maps.google.com/?q=${k.lat.toFixed(5)},${k.lng.toFixed(5)}` : '']);
-  }
-  const name = 'Strecke-' + new Date().toISOString().slice(0, 10) + '.csv';
-  const f = new File(['\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n')], name, {type:'text/csv'});
-  if (navigator.canShare && navigator.canShare({files:[f]}))
-    navigator.share({files:[f], title:name}).catch(e => { if (e.name !== 'AbortError') toast('Sichern nicht möglich: ' + e.message); });
-  else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+  if (!sZip) { toast(sZipBusy ? 'Sicherung wird vorbereitet – gleich nochmal tippen.' : 'Sicherung fehlgeschlagen.'); if (!sZipBusy) prepZip(); return; }
+  if (navigator.canShare && navigator.canShare({files:[sZip]}))
+    navigator.share({files:[sZip], title:sZip.name}).catch(e => { if (e.name !== 'AbortError') toast('Sichern nicht möglich: ' + e.message); });
+  else { const a = document.createElement('a'); a.href = URL.createObjectURL(sZip); a.download = sZip.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 };
 $('#bStrecke').onclick = () => { showMenu(false); openOv('#strecke', true); renderStrecke().catch(e => toast('Strecke nicht lesbar: ' + e.message)); };
 
@@ -1208,7 +1254,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 12;
+const APP_VERSION = 13;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadCtrl = !!navigator.serviceWorker.controller;
