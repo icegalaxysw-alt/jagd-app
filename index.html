@@ -197,6 +197,16 @@
   @media (max-width:600px){ #panel{padding-bottom:calc(6px + env(safe-area-inset-bottom))} }
   #wSun{color:var(--muted);font-size:12px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #wSun:empty{display:none}
+  /* Wetter in der Stundenleiste */
+  .hr .wxp{display:block;border-top:1px solid var(--line);margin-top:3px;padding-top:2px}
+  .hr .wxp svg{width:16px;height:16px;margin:1px auto;stroke:var(--fg);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .hr .tp{display:block;color:var(--fg);font-size:11.5px}
+  .hr .pp{display:block;font-size:10.5px}
+  .hr .pp.hi{color:#8fb6d9;font-weight:700}
+  .hr .mm{display:block;font-size:10px;color:#8fb6d9;min-height:12px}
+  body.night .hr .pp.hi,body.night .hr .mm{color:var(--fg)}
+  #wxSum{font-size:12.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #wxSum:empty{display:none}
   #ver{padding:6px 12px 4px;font-size:12px;color:var(--muted)}
   @media (prefers-reduced-motion:reduce){ #arr,#toast{transition:none} }
 </style>
@@ -262,6 +272,7 @@
     <span id="tLabel">Jetzt</span>
   </div>
   <div id="strip"></div>
+  <div id="wxSum"></div>
   <div id="fetched"></div>
 </div>
 
@@ -591,7 +602,7 @@ async function fetchWind(force){
   const url = 'https://api.open-meteo.com/v1/forecast'
     + '?latitude=' + pts.map(p => p.lat.toFixed(4)).join(',')
     + '&longitude=' + pts.map(p => p.lng.toFixed(4)).join(',')
-    + `&current=${vars}&hourly=${vars}&forecast_days=3&timeformat=unixtime&timezone=auto&wind_speed_unit=kmh`;
+    + `&current=${vars}&hourly=${vars},temperature_2m,precipitation,precipitation_probability,weather_code,is_day&forecast_days=3&timeformat=unixtime&timezone=auto&wind_speed_unit=kmh`;
   $('#bRefresh').disabled = true;
   try {
     const r = await fetch(url);
@@ -603,7 +614,8 @@ async function fetchWind(force){
     wind = {
       at: Date.now(), pts, times, start,
       cur: j.map(x => ({s:x.current.wind_speed_10m, d:x.current.wind_direction_10m, g:x.current.wind_gusts_10m})),
-      h: j.map(x => ({s:x.hourly.wind_speed_10m, d:x.hourly.wind_direction_10m, g:x.hourly.wind_gusts_10m}))
+      h: j.map(x => ({s:x.hourly.wind_speed_10m, d:x.hourly.wind_direction_10m, g:x.hourly.wind_gusts_10m})),
+      wx: j.map(x => ({t:x.hourly.temperature_2m, p:x.hourly.precipitation, pp:x.hourly.precipitation_probability, c:x.hourly.weather_code, day:x.hourly.is_day}))
     };
     lastBoundsKey = key;
     const max = Math.min(48, times.length - start - 1);
@@ -681,6 +693,62 @@ function updateInfo(){
   $('#tLabel').textContent = timeLabel(tIdx);
   document.querySelectorAll('.hr').forEach(el => el.classList.toggle('sel', +el.dataset.t === tIdx));
 }
+/* ---------- Wetter (Open-Meteo, gleiche Abfrage wie Wind) ---------- */
+const WX_ICON = {
+  sun:'<circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"/>',
+  moon:'<path d="M15.5 12.5A6 6 0 0 1 7.5 4.5a6 6 0 1 0 8 8z"/>',
+  part:'<path d="M7 4.5V3M3.5 8H2M4.5 5.5l-1-1"/><path d="M5.2 9.5A3 3 0 0 1 10 6.3"/><path d="M6.5 16h8a3 3 0 0 0 0-6 4 4 0 0 0-7.6 1.2A2.4 2.4 0 0 0 6.5 16z"/>',
+  cloud:'<path d="M5.5 15h9a3.5 3.5 0 0 0 0-7 4.5 4.5 0 0 0-8.6 1.4A2.8 2.8 0 0 0 5.5 15z"/>',
+  fog:'<path d="M3 8h14M3 11.5h14M5 15h10"/>',
+  rain:'<path d="M5.5 11h9a3 3 0 0 0 0-6 4 4 0 0 0-7.6 1.2A2.4 2.4 0 0 0 5.5 11z"/><path d="M7 13.5l-1 3M10.5 13.5l-1 3M14 13.5l-1 3"/>',
+  snow:'<path d="M5.5 11h9a3 3 0 0 0 0-6 4 4 0 0 0-7.6 1.2A2.4 2.4 0 0 0 5.5 11z"/><path d="M7 14v.1M10 16v.1M13 14v.1M8.5 17.5v.1M11.5 13.5v.1"/>',
+  storm:'<path d="M5.5 11h9a3 3 0 0 0 0-6 4 4 0 0 0-7.6 1.2A2.4 2.4 0 0 0 5.5 11z"/><path d="M10.5 11.5l-2 3.5h3l-2 3.5"/>'
+};
+const WX_TEXT = {sun:'klar', moon:'klar', part:'teils bewölkt', cloud:'bewölkt', fog:'Nebel', rain:'Regen', snow:'Schnee', storm:'Gewitter'};
+function wxKind(c, day){
+  if (c >= 95) return 'storm';
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+  if (c >= 51) return 'rain';
+  if (c === 45 || c === 48) return 'fog';
+  if (c === 3) return 'cloud';
+  if (c === 2) return day ? 'part' : 'cloud';
+  return day ? 'sun' : 'moon';
+}
+// Wetter zur Stunde t (0 = jetzt), gewichtet wie der Wind; Symbol vom nächstgelegenen Rasterpunkt
+function wxAt(t, w){
+  const k = wind.start + t; let T = 0, P = 0, PP = 0, bi = 0;
+  wind.wx.forEach((x, i) => { T += w[i] * (x.t[k] || 0); P += w[i] * (x.p[k] || 0); PP += w[i] * ((x.pp && x.pp[k]) || 0); if (w[i] > w[bi]) bi = i; });
+  const b = wind.wx[bi];
+  return {T, P, PP, kind: wxKind(b.c[k], b.day[k])};
+}
+function wxCell(t, w){
+  if (!wind.wx || wind.start + t >= wind.wx[0].t.length) return '';
+  const x = wxAt(t, w), pp = Math.round(PPround(x.PP));
+  return `<span class="wxp" title="${WX_TEXT[x.kind]}, ${Math.round(x.T)} °C, Regen ${pp} % / ${x.P.toFixed(1)} mm"><svg viewBox="0 0 20 20">${WX_ICON[x.kind]}</svg>` +
+    `<span class="tp">${Math.round(x.T)}°</span><span class="pp${pp >= 50 ? ' hi' : ''}">${pp ? pp + '%' : '–'}</span>` +
+    `<span class="mm">${x.P >= 0.1 ? x.P.toFixed(1).replace('.', ',') : ''}</span></span>`;
+}
+function PPround(v){ return Math.round(v / 5) * 5; }
+// Zusammenfassung der nächsten 24 h: Temperaturspanne + wann es regnet
+function wxSummary(w, max){
+  if (!wind.wx) { $('#wxSum').textContent = ''; return; }
+  const n = Math.min(24, max), hrs = [];
+  for (let t = 0; t <= n; t++) hrs.push(wxAt(t, w));
+  const lo = Math.round(Math.min(...hrs.map(h => h.T))), hi = Math.round(Math.max(...hrs.map(h => h.T)));
+  const wet = h => h.P >= 0.2 || (h.PP >= 60 && h.P >= 0.1);
+  const hh = t => t === 0 ? 'jetzt' : new Date(wind.times[wind.start + t] * 1000).toLocaleTimeString('de-DE', {hour:'2-digit'}) + ' Uhr';
+  let s = hrs.findIndex(wet), txt;
+  if (s < 0) txt = 'Nächste 24 h trocken';
+  else {
+    let e = s, sum = 0;
+    while (e <= n && hrs[e].P >= 0.1) { sum += hrs[e].P; e++; }
+    const kind = hrs[s].kind === 'snow' ? 'Schnee' : 'Regen';
+    const amt = sum >= 0.1 ? `ca. ${sum.toFixed(1).replace('.', ',')} mm` : 'leicht';
+    txt = (s === 0 ? `${kind} jetzt` : `${kind} ab ${hh(s)}`) + (e > n ? ` (${amt}, länger anhaltend)` : ` (${amt} bis ${hh(e)})`);
+  }
+  $('#wxSum').textContent = `${lo === hi ? lo : lo + ' bis ' + hi} °C · ${txt}`;
+}
+
 function buildStrip(){
   const c = focusLL(), w = weights(c.lat, c.lng), max = +$('#slider').max;
   const out = [];
@@ -692,9 +760,10 @@ function buildStrip(){
     const col = r.s < 8 ? '#cfe3c9' : r.s < 20 ? '#c9a24a' : '#d9893b';
     out.push(`<div class="hr" data-t="${t}" title="${timeLabel(t)}: aus ${dirName(r.d)}, ${Math.round(r.s)} km/h, Böen ${Math.round(r.g)}">${lab}
       <svg viewBox="0 0 20 20"><path d="M10 2 L15 11 L11.5 10 L11.5 18 L8.5 18 L8.5 10 L5 11 Z" fill="${col}" transform="rotate(${(r.d + 180) % 360} 10 10)"/></svg>
-      <b>${Math.round(r.s)}</b></div>`);
+      <b>${Math.round(r.s)}</b>${wxCell(t, w)}</div>`);
   }
   $('#strip').innerHTML = out.join('');
+  wxSummary(w, max);
   updateInfo();
   const sel = $('#strip .hr.sel'); if (sel) sel.scrollIntoView({block:'nearest', inline:'center'});
 }
@@ -900,7 +969,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 6;
+const APP_VERSION = 7;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadCtrl = !!navigator.serviceWorker.controller;
