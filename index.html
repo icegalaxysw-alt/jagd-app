@@ -1073,7 +1073,7 @@ function nearestStand(p){
 }
 function killText(k){
   const t = new Date(k.ts);
-  const lines = [`Abschuss ${t.toLocaleDateString('de-DE')}, ${t.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'})} Uhr`,
+  const lines = [`Abschuss ${t.toLocaleDateString('de-DE')}`,
     artName(k.art) + ', ' + sexName(k.sex) + (k.kg ? `, ${String(k.kg).replace('.', ',')} kg` : '')];
   const where = [k.revier, k.sitz ? 'Sitz ' + k.sitz : ''].filter(Boolean).join(' · ');
   if (where) lines.push(where);
@@ -1188,7 +1188,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 10;
+const APP_VERSION = 11;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadCtrl = !!navigator.serviceWorker.controller;

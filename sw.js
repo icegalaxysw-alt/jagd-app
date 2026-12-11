@@ -1,6 +1,6 @@
 // Service Worker: App offline verfügbar, besuchte Kartenkacheln werden zwischengespeichert,
 // Winddaten immer frisch aus dem Netz (offline: letzter bekannter Stand).
-const VERSION = 10;             // bei jedem Upload erhöhen (auch APP_VERSION in index.html)
+const VERSION = 11;             // bei jedem Upload erhöhen (auch APP_VERSION in index.html)
 const V = 'rw-v' + VERSION;
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
