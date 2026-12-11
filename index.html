@@ -208,6 +208,38 @@
   body.night .hr .pp.hi,body.night .hr .mm{color:var(--fg)}
   #wxSum{font-size:12.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #wxSum:empty{display:none}
+  /* Abschuss + Strecke */
+  .ov{position:fixed;inset:0;z-index:1900;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+  .ov[hidden]{display:none}
+  .ov .sh{width:min(480px,100%);max-height:92%;overflow:auto;background:var(--bg);border:1px solid var(--line);border-bottom:0;
+    border-radius:22px 22px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+  .sh-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .sh-head h2{margin:0;font:700 22px/1.1 var(--tf)}
+  .sh-head .x{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;font-size:22px;cursor:pointer}
+  .photo{display:grid;place-items:center;height:180px;border:1.5px dashed var(--line);border-radius:14px;overflow:hidden;
+    cursor:pointer;color:var(--muted);position:relative;background:var(--panel2)}
+  .photo input{position:absolute;opacity:0;pointer-events:none}
+  .photo img{width:100%;height:100%;object-fit:cover;display:none}
+  .photo.has img{display:block}.photo.has span{display:none}
+  .klbl{margin:12px 0 6px;font-size:13px;color:var(--muted)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chips button{min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-size:15px;cursor:pointer}
+  .chips button.on{background:var(--accent);color:var(--accInk);border-color:var(--accent);font-weight:700}
+  .kfld{display:grid;gap:4px;margin-top:12px;font-size:13px;color:var(--muted)}
+  .kfld input{font:inherit;font-size:16px;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+    padding:11px 12px;-webkit-user-select:text;user-select:text}
+  .kmeta{margin-top:12px;font-size:13px;color:var(--muted)}
+  .kgo{width:100%;margin-top:14px;min-height:50px;border:0;border-radius:14px;background:var(--accent);color:var(--accInk);font-weight:700;font-size:16px;cursor:pointer}
+  .kgo:disabled{opacity:.45}
+  #sSum{font-size:14px;margin-bottom:10px}
+  #sSum:empty::before{content:"Noch keine Abschüsse erfasst.";color:var(--muted)}
+  .kitem{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+  .kitem img,.kitem .noimg{width:76px;height:76px;object-fit:cover;border-radius:10px;flex:none;background:var(--panel2)}
+  .kitem .i{flex:1;min-width:0;font-size:13px;color:var(--muted)}
+  .kitem .i b{display:block;color:var(--fg);font-size:15px}
+  .kitem .acts{display:flex;gap:6px;margin-top:6px}
+  .kitem .acts button{min-height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;font-size:13px;cursor:pointer}
+  .kitem .acts button.armed{background:var(--danger);color:#fff}
   #ver{padding:6px 12px 4px;font-size:12px;color:var(--muted)}
   @media (prefers-reduced-motion:reduce){ #arr,#toast{transition:none} }
 </style>
@@ -219,6 +251,7 @@
   <button id="bDraw" class="tb" title="Reviergrenze zeichnen"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg><span>Revier</span></button>
   <button id="bStand" class="tb" title="Sitz setzen"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Sitz</span></button>
   <button id="bEdit" class="tb" title="Reviere und Sitze bearbeiten / verschieben"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg><span>Bearbeiten</span></button>
+  <button id="bKill" class="tb" title="Abschuss erfassen"><svg viewBox="0 0 24 24"><path d="M5 19L18 6"/><path d="M10 14l-1-4M13 11l4 1M16 8l-1-3"/></svg><span>Abschuss</span></button>
   <button id="bMore" class="tb more" title="Weitere Funktionen" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg><span>Mehr</span></button>
 </div>
 <div class="pills">
@@ -228,6 +261,7 @@
 <div id="menu" role="menu" hidden>
   <button id="bExport" role="menuitem">Als Datei sichern <small>GeoJSON</small></button>
   <button id="bImport" role="menuitem">Datei laden</button>
+  <button id="bStrecke" role="menuitem">Strecke <small id="streckeN"></small></button>
   <button id="bOffline" role="menuitem">Revier offline speichern <small id="offState">Satellit</small></button>
   <label class="mi"><input type="checkbox" id="cCones" checked>Witterungskegel</label>
   <label class="mi"><input type="checkbox" id="cParts" checked>Windpfeile</label>
@@ -278,6 +312,25 @@
 </div>
 
 <div id="toast"></div>
+
+<div id="kill" class="ov" hidden>
+  <div class="sh">
+    <div class="sh-head"><h2>Abschuss</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
+    <label class="photo" id="kPhotoBox"><input type="file" id="kPhoto" accept="image/*"><img id="kImg" alt="Foto"><span>Foto aufnehmen oder auswählen</span></label>
+    <div class="klbl">Tierart</div><div class="chips" id="kArt"></div>
+    <div class="klbl">Geschlecht</div><div class="chips" id="kSex"></div>
+    <label class="kfld">Gewicht in kg (freiwillig)<input id="kKg" inputmode="decimal" placeholder="z. B. 14,5"></label>
+    <div class="kmeta" id="kMeta"></div>
+    <button class="kgo" id="kSave" type="button" disabled>Speichern &amp; teilen</button>
+  </div>
+</div>
+<div id="strecke" class="ov" hidden>
+  <div class="sh">
+    <div class="sh-head"><h2>Strecke</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
+    <div id="sSum"></div>
+    <div id="sList"></div>
+  </div>
+</div>
 <div id="install" hidden>
   <button type="button" aria-label="Schließen">×</button>
   Als App installieren: unten auf <b>Teilen</b> <span aria-hidden="true">⬆︎</span> tippen, dann <b>„Zum Home-Bildschirm“</b>.
@@ -959,6 +1012,160 @@ $('#bOffline').onclick = async () => {
              : `Reviere offline gespeichert (${urls.length} Kacheln, Satellit).`, 4500);
 };
 
+/* ---------- Abschuss erfassen + Strecke (nur auf diesem Gerät, IndexedDB) ---------- */
+const ARTEN = [['reh','Reh','Rehwild'],['dam','Dam','Damwild'],['schwarz','Schwarz','Schwarzwild'],['fuchs','Fuchs','Fuchs'],
+  ['dachs','Dachs','Dachs'],['waschbaer','Waschbär','Waschbär'],['nutria','Nutria','Nutria'],['ente','Ente','Ente'],['gans','Gans','Gans']];
+const SEX = [['m','männlich'],['w','weiblich']];
+const artName = k => (ARTEN.find(a => a[0] === k) || [k, k, k])[2];
+const sexName = k => (SEX.find(a => a[0] === k) || [k, k])[1];
+let kdbP = null;
+function kdb(){
+  return kdbP || (kdbP = new Promise((res, rej) => {
+    const r = indexedDB.open('revierwind', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kills', {keyPath:'id'});
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+}
+async function kTx(mode, fn){
+  const db = await kdb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('kills', mode), req = fn(tx.objectStore('kills'));
+    tx.oncomplete = () => res(req && req.result); tx.onerror = () => rej(tx.error);
+  });
+}
+const killsAll = () => kTx('readonly', s => s.getAll());
+async function updateKillCount(){ try { const n = (await killsAll()).length; $('#streckeN').textContent = n ? n : ''; } catch(e) {} }
+updateKillCount();
+
+function shrinkPhoto(file, max = 1600){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => b ? res(b) : rej(new Error('Foto')), 'image/jpeg', 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Foto nicht lesbar')); };
+    img.src = url;
+  });
+}
+function inRing(p, ring){
+  let ins = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++){
+    const a = ring[i], b = ring[j];
+    if ((a.lat > p.lat) !== (b.lat > p.lat) && p.lng < (b.lng - a.lng) * (p.lat - a.lat) / (b.lat - a.lat) + a.lng) ins = !ins;
+  }
+  return ins;
+}
+function revierAt(p){
+  let name = '';
+  revierGroup.eachLayer(l => {
+    const r = l.getLatLngs(), polys = !Array.isArray(r[0]) ? [[r]] : Array.isArray(r[0][0]) ? r : [r];
+    if (polys.some(poly => inRing(p, poly[0]))) { const x = revierOf(l); name = x ? x.name : 'Revier'; }
+  });
+  return name;
+}
+function nearestStand(p){
+  let best = null, d = Infinity;
+  for (const s of state.stands) { const m = map.distance([p.lat, p.lng], [s.lat, s.lng]); if (m < d) { d = m; best = s; } }
+  return best && d <= 600 ? {name: best.name || 'Sitz', m: Math.round(d)} : null;
+}
+function killText(k){
+  const t = new Date(k.ts);
+  const lines = [`Abschuss ${t.toLocaleDateString('de-DE')}, ${t.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'})} Uhr`,
+    artName(k.art) + ', ' + sexName(k.sex) + (k.kg ? `, ${String(k.kg).replace('.', ',')} kg` : '')];
+  const where = [k.revier, k.sitz ? 'Sitz ' + k.sitz : ''].filter(Boolean).join(' · ');
+  if (where) lines.push(where);
+  if (k.lat != null) lines.push(`📍 https://maps.google.com/?q=${k.lat.toFixed(5)},${k.lng.toFixed(5)}`);
+  return lines.join('\n');
+}
+// Teilen muss direkt im Tipp-Ereignis starten (iOS) – daher keine Wartezeit davor
+function shareKill(k){
+  const data = {text: killText(k)};
+  if (k.photo) {
+    const f = new File([k.photo], 'Abschuss-' + new Date(k.ts).toISOString().slice(0, 10) + '.jpg', {type:'image/jpeg'});
+    if (navigator.canShare && navigator.canShare({files:[f]})) data.files = [f];
+  }
+  if (navigator.share) return navigator.share(data).catch(e => { if (e.name !== 'AbortError') toast('Teilen nicht möglich: ' + e.message); });
+  window.open('https://wa.me/?text=' + encodeURIComponent(data.text), '_blank');
+  return Promise.resolve();
+}
+
+let kForm = null;
+function kRender(){
+  $('#kArt').innerHTML = ARTEN.map(a => `<button type="button" data-v="${a[0]}" class="${kForm.art === a[0] ? 'on' : ''}">${a[1]}</button>`).join('');
+  $('#kSex').innerHTML = SEX.map(a => `<button type="button" data-v="${a[0]}" class="${kForm.sex === a[0] ? 'on' : ''}">${a[1]}</button>`).join('');
+  $('#kSave').disabled = !(kForm.art && kForm.sex);
+  const t = new Date(kForm.ts).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
+  const where = kForm.lat == null ? (kForm.locating ? 'Position wird ermittelt…' : 'ohne Position')
+    : [kForm.revier || 'außerhalb der Reviere', kForm.sitz ? `nächster Sitz ${kForm.sitz} (${kForm.sitzM} m)` : ''].filter(Boolean).join(' · ');
+  $('#kMeta').textContent = `${t} Uhr · ${where}`;
+}
+function kSetPos(lat, lng){
+  const p = {lat, lng}, ns = nearestStand(p);
+  Object.assign(kForm, {lat, lng, locating:false, revier: revierAt(p), sitz: ns ? ns.name : '', sitzM: ns ? ns.m : 0});
+  kRender();
+}
+function openOv(id, on){ $(id).hidden = !on; }
+document.querySelectorAll('.ov').forEach(o => o.addEventListener('click', e => {
+  if (e.target === o || e.target.closest('[data-close]')) o.hidden = true;
+}));
+$('#bKill').onclick = () => {
+  stopPlacing();
+  kForm = {ts: Date.now(), art:'', sex:'', photo:null, lat:null, lng:null, locating:true};
+  $('#kPhotoBox').classList.remove('has'); $('#kImg').removeAttribute('src'); $('#kKg').value = '';
+  kRender(); openOv('#kill', true);
+  const sel = selStand();
+  if (!navigator.geolocation) { if (sel) kSetPos(sel.lat, sel.lng); else { kForm.locating = false; kRender(); } return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => { if (kForm) kSetPos(pos.coords.latitude, pos.coords.longitude); },
+    () => { if (!kForm) return; if (sel) kSetPos(sel.lat, sel.lng); else { kForm.locating = false; kRender(); } },
+    {enableHighAccuracy:true, timeout:10000, maximumAge:60000});
+};
+$('#kArt').onclick = e => { const b = e.target.closest('button'); if (b) { kForm.art = b.dataset.v; kRender(); } };
+$('#kSex').onclick = e => { const b = e.target.closest('button'); if (b) { kForm.sex = b.dataset.v; kRender(); } };
+$('#kPhoto').onchange = async () => {
+  const f = $('#kPhoto').files[0]; $('#kPhoto').value = ''; if (!f) return;
+  try {
+    kForm.photo = await shrinkPhoto(f);
+    if ($('#kImg').src) URL.revokeObjectURL($('#kImg').src);
+    $('#kImg').src = URL.createObjectURL(kForm.photo); $('#kPhotoBox').classList.add('has');
+  } catch(e) { toast('Foto konnte nicht gelesen werden.'); }
+};
+$('#kSave').onclick = () => {
+  const kg = parseFloat($('#kKg').value.replace(',', '.'));
+  const k = {id:newId(), ts:kForm.ts, art:kForm.art, sex:kForm.sex, kg: isFinite(kg) && kg > 0 ? kg : null,
+    lat:kForm.lat, lng:kForm.lng, revier:kForm.revier || '', sitz:kForm.sitz || '', photo:kForm.photo};
+  const shared = shareKill(k);   // zuerst teilen (Tipp-Ereignis), dann speichern
+  kTx('readwrite', s => s.put(k)).then(() => { updateKillCount(); toast('Abschuss gespeichert.'); })
+    .catch(e => toast('Speichern fehlgeschlagen: ' + e.message));
+  shared.finally(() => { openOv('#kill', false); kForm = null; });
+};
+
+let sUrls = [], sItems = [];
+async function renderStrecke(){
+  sUrls.forEach(u => URL.revokeObjectURL(u)); sUrls = [];
+  sItems = (await killsAll()).sort((a, b) => b.ts - a.ts);
+  const sum = {};
+  for (const k of sItems) { const s = sum[k.art] || (sum[k.art] = {n:0, m:0, w:0}); s.n++; s[k.sex] = (s[k.sex] || 0) + 1; }
+  $('#sSum').textContent = Object.entries(sum).map(([a, s]) => `${artName(a)} ${s.n} (${s.m || 0} m, ${s.w || 0} w)`).join(' · ');
+  $('#sList').innerHTML = sItems.map((k, i) => {
+    let img = '<div class="noimg"></div>';
+    if (k.photo) { const u = URL.createObjectURL(k.photo); sUrls.push(u); img = `<img src="${u}" alt="">`; }
+    const t = new Date(k.ts);
+    return `<div class="kitem">${img}<div class="i"><b>${esc(artName(k.art))}, ${esc(sexName(k.sex))}${k.kg ? ', ' + String(k.kg).replace('.', ',') + ' kg' : ''}</b>
+      ${t.toLocaleDateString('de-DE')} ${t.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'})} Uhr
+      ${k.revier || k.sitz ? '<br>' + esc([k.revier, k.sitz ? 'Sitz ' + k.sitz : ''].filter(Boolean).join(' · ')) : ''}
+      <div class="acts"><button type="button" data-share="${i}">Teilen</button><button type="button" data-del="${i}">Löschen</button></div></div></div>`;
+  }).join('');
+  $('#sList').querySelectorAll('[data-del]').forEach(b => armButton(b, 'Wirklich löschen?', async () => {
+    await kTx('readwrite', s => s.delete(sItems[+b.dataset.del].id)); updateKillCount(); renderStrecke();
+  }));
+}
+$('#sList').addEventListener('click', e => { const b = e.target.closest('[data-share]'); if (b) shareKill(sItems[+b.dataset.share]); });
+$('#bStrecke').onclick = () => { showMenu(false); openOv('#strecke', true); renderStrecke().catch(e => toast('Strecke nicht lesbar: ' + e.message)); };
+
 /* ---------- Menü „Mehr“ + Nachtmodus ---------- */
 function showMenu(on){ $('#menu').hidden = !on; $('#bMore').classList.toggle('on', on); $('#bMore').setAttribute('aria-expanded', on); }
 $('#bMore').onclick = e => { e.stopPropagation(); showMenu($('#menu').hidden); };
@@ -981,7 +1188,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 9;
+const APP_VERSION = 10;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadCtrl = !!navigator.serviceWorker.controller;
