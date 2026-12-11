@@ -145,12 +145,11 @@
 <div id="login" hidden>
   <div class="box">
     <h1>Revier &amp; Wind</h1>
-    <p id="lMsg">Anmelden mit E-Mail-Code.</p>
-    <form id="fMail"><input type="email" id="lMail" autocomplete="email" required placeholder="E-Mail-Adresse"><button>Code senden</button></form>
-    <form id="fCode" hidden>
-      <input id="lCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" required placeholder="Code aus der E-Mail">
+    <p id="lMsg">Bitte anmelden.</p>
+    <form id="fLogin">
+      <input type="email" id="lMail" name="email" autocomplete="username" required placeholder="E-Mail-Adresse">
+      <input type="password" id="lPass" name="password" autocomplete="current-password" required placeholder="Passwort">
       <button>Anmelden</button>
-      <button type="button" class="alt" id="lBack">Andere E-Mail / neuen Code</button>
     </form>
   </div>
 </div>
@@ -820,27 +819,17 @@ function applyRemote(r){
   return false;
 }
 
-/* ---------- Anmeldung (E-Mail + Code) ---------- */
-let loginMail = '';
-function showLogin(on){ $('#login').hidden = !on; }
-$('#fMail').onsubmit = async e => {
+/* ---------- Anmeldung (E-Mail + Passwort) ---------- */
+function showLogin(on){ $('#login').hidden = !on; if (on) $('#lPass').value = ''; }
+$('#fLogin').onsubmit = async e => {
   e.preventDefault();
-  const btn = $('#fMail button'); btn.disabled = true;
-  loginMail = $('#lMail').value.trim();
-  const {error} = await sb.auth.signInWithOtp({email:loginMail});
+  if (!navigator.onLine) { $('#lMsg').textContent = 'Keine Internetverbindung – Anmeldung braucht Netz.'; return; }
+  const btn = $('#fLogin button'); btn.disabled = true; $('#lMsg').textContent = 'Anmeldung läuft…';
+  const {error} = await sb.auth.signInWithPassword({email:$('#lMail').value.trim(), password:$('#lPass').value});
   btn.disabled = false;
-  if (error) { $('#lMsg').textContent = 'Fehler: ' + error.message; return; }
-  $('#lMsg').textContent = `Code wurde an ${loginMail} geschickt.`;
-  $('#fMail').hidden = true; $('#fCode').hidden = false; $('#lCode').value = ''; $('#lCode').focus();
+  if (error) $('#lMsg').textContent = /invalid/i.test(error.message) ? 'E-Mail oder Passwort falsch.' : 'Fehler: ' + error.message;
+  else $('#lMsg').textContent = 'Bitte anmelden.';
 };
-$('#fCode').onsubmit = async e => {
-  e.preventDefault();
-  const btn = $('#fCode button'); btn.disabled = true;
-  const {error} = await sb.auth.verifyOtp({email:loginMail, token:$('#lCode').value.trim(), type:'email'});
-  btn.disabled = false;
-  if (error) $('#lMsg').textContent = 'Code ungültig oder abgelaufen: ' + error.message;
-};
-$('#lBack').onclick = () => { $('#fCode').hidden = true; $('#fMail').hidden = false; $('#lMsg').textContent = 'Anmelden mit E-Mail-Code.'; };
 
 armButton($('#bLogout'), '🚪 Abmelden?', async () => {
   if (pending() && !confirmLogout) { confirmLogout = true; toast(`${pending()} Änderung(en) noch nicht in der Cloud – nochmal „Abmelden“ zum Verwerfen.`, 4000); return; }
@@ -859,7 +848,7 @@ if (sb) {
   // Bibliothek nicht geladen (z. B. erster Start offline): mit gespeicherter Anmeldung trotzdem lokal arbeiten
   let has = false; try { has = !!localStorage.getItem('sb-cwbxqfkunnedsokdgwli-auth-token'); } catch(e) {}
   showLogin(!has);
-  if (!has) { $('#lMsg').textContent = 'Anmeldedienst nicht erreichbar – bitte mit Internet erneut öffnen.'; $('#fMail').hidden = true; }
+  if (!has) { $('#lMsg').textContent = 'Anmeldedienst nicht erreichbar – bitte mit Internet erneut öffnen.'; $('#fLogin').hidden = true; }
 }
 
 /* ---------- Start ---------- */
