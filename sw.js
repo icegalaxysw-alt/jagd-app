@@ -1,6 +1,6 @@
 // Service Worker: App offline verfügbar, besuchte Kartenkacheln werden zwischengespeichert,
 // Winddaten immer frisch aus dem Netz (offline: letzter bekannter Stand).
-const VERSION = 5;             // bei jedem Upload erhöhen (auch APP_VERSION in index.html)
+const VERSION = 6;             // bei jedem Upload erhöhen (auch APP_VERSION in index.html)
 const V = 'rw-v' + VERSION;
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
@@ -14,7 +14,8 @@ const TILE_CACHE = 'rw-tiles-v1', DATA_CACHE = 'rw-data-v1', FONT_CACHE = 'rw-fo
 const FONT_HOSTS = /fonts\.googleapis\.com|fonts\.gstatic\.com/;
 const TILE_HOSTS = /tile\.openstreetmap\.org|tile\.opentopomap\.org|arcgisonline\.com/;
 const DATA_HOSTS = /api\.open-meteo\.com|api\.brightsky\.dev/;
-const MAX_TILES = 4000;
+const MAX_TILES = 15000;   // inkl. „Revier offline speichern“
+let tilePuts = 0;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, {cache:'reload'})))).then(() => self.skipWaiting()));
@@ -53,7 +54,7 @@ self.addEventListener('fetch', e => {
   }
   if (TILE_HOSTS.test(url.host)) {            // Cache zuerst
     e.respondWith(caches.open(TILE_CACHE).then(c => c.match(req).then(hit => hit || fetch(req).then(r => {
-      if (r.ok) { c.put(req, r.clone()); trimTiles(); }
+      if (r.ok) { c.put(req, r.clone()); if (++tilePuts % 200 === 0) trimTiles(); }
       return r;
     }))));
     return;
