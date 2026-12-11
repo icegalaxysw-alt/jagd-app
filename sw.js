@@ -1,6 +1,6 @@
 // Service Worker: App offline verfügbar, besuchte Kartenkacheln werden zwischengespeichert,
 // Winddaten immer frisch aus dem Netz (offline: letzter bekannter Stand).
-const V = 'rw-v2';
+const V = 'rw-v3';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
@@ -9,7 +9,8 @@ const SHELL = [
   'https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.js',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js'
 ];
-const TILE_CACHE = 'rw-tiles-v1', DATA_CACHE = 'rw-data-v1';
+const TILE_CACHE = 'rw-tiles-v1', DATA_CACHE = 'rw-data-v1', FONT_CACHE = 'rw-fonts-v1';
+const FONT_HOSTS = /fonts\.googleapis\.com|fonts\.gstatic\.com/;
 const TILE_HOSTS = /tile\.openstreetmap\.org|tile\.opentopomap\.org|arcgisonline\.com/;
 const DATA_HOSTS = /api\.open-meteo\.com|api\.brightsky\.dev/;
 const MAX_TILES = 4000;
@@ -19,7 +20,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(
-    keys.filter(k => ![V, TILE_CACHE, DATA_CACHE].includes(k)).map(k => caches.delete(k))
+    keys.filter(k => ![V, TILE_CACHE, DATA_CACHE, FONT_CACHE].includes(k)).map(k => caches.delete(k))
   )).then(() => self.clients.claim()));
 });
 
@@ -40,6 +41,13 @@ self.addEventListener('fetch', e => {
       if (r.ok) { const cp = r.clone(); caches.open(DATA_CACHE).then(c => c.put(req, cp)); }
       return r;
     }).catch(() => caches.match(req, {cacheName: DATA_CACHE}).then(r => r || Response.error())));
+    return;
+  }
+  if (FONT_HOSTS.test(url.host)) {            // Schriften: Cache zuerst, dauerhaft
+    e.respondWith(caches.open(FONT_CACHE).then(c => c.match(req).then(hit => hit || fetch(req).then(r => {
+      if (r.ok || r.type === 'opaque') c.put(req, r.clone());
+      return r;
+    }))));
     return;
   }
   if (TILE_HOSTS.test(url.host)) {            // Cache zuerst

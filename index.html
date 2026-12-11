@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#16201a">
+<meta name="theme-color" content="#1d2a1f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -12,140 +12,194 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Revier">
 <title>Revier & Wind</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
 <style>
+  /* Design „Lodenabend“: Lodengrün + Messing. Nachtmodus (body.night): Rot auf Schwarz, auch die Karte. */
   :root{
-    --bg:#16201a; --panel:rgba(20,30,23,.93); --fg:#eef3ea; --muted:#a9b8a6;
-    --accent:#e0a526; --line:rgba(255,255,255,.13); --btn:rgba(255,255,255,.08);
+    --bg:#1d2a1f; --panel:rgba(29,42,31,.96); --panel2:#283a2b; --fg:#efe8d4; --muted:#a6b199;
+    --accent:#c9a24a; --accInk:#1f1a0c; --line:rgba(201,162,74,.32); --danger:#a8422f; --dangerFg:#f0b4a4;
+    --tf:Alegreya,Georgia,"Times New Roman",serif; --uf:"Alegreya Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
     --panelH:0px;
   }
+  body.night{
+    --bg:#000; --panel:rgba(0,0,0,.96); --panel2:#1a0503; --fg:#e2412f; --muted:#8f2a1d;
+    --accent:#e2412f; --accInk:#000; --line:rgba(226,65,47,.35); --danger:#e2412f; --dangerFg:#e2412f;
+  }
+  body.night .leaflet-map-pane{filter:grayscale(1) sepia(1) hue-rotate(-50deg) saturate(5) brightness(.45)}
+  body.night .leaflet-control-zoom a,body.night .leaflet-control-layers{filter:grayscale(1) sepia(1) hue-rotate(-50deg) saturate(5) brightness(.5)}
+  body.night .leaflet-control-attribution{display:none}
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
-    font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
-  #map{position:absolute;inset:0;background:#2a3a2d}
-  .leaflet-bottom{bottom:var(--panelH)}
-  .leaflet-top{top:env(safe-area-inset-top)}
-  .leaflet-right{right:env(safe-area-inset-right)}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.4 var(--uf);overflow:hidden}
   html,body{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  button{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  #map{position:absolute;inset:0;background:#2f3b2b}
+  .leaflet-bottom{bottom:var(--panelH)}
+  .leaflet-top{top:calc(124px + env(safe-area-inset-top))}
+  .leaflet-right{right:env(safe-area-inset-right)}
   .sp input,.sp textarea{-webkit-user-select:text;user-select:text;font-size:16px} /* 16px verhindert iOS-Zoom */
 
-  #install{position:absolute;z-index:1100;left:50%;transform:translateX(-50%);top:calc(56px + env(safe-area-inset-top));
-    width:min(360px,calc(100% - 24px));background:#111a14;border:1px solid var(--accent);border-radius:12px;
-    padding:12px 36px 12px 14px;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+  #install{position:absolute;z-index:1100;left:50%;transform:translateX(-50%);top:calc(124px + env(safe-area-inset-top));
+    width:min(360px,calc(100% - 24px));background:var(--panel);border:1px solid var(--accent);border-radius:14px;
+    padding:12px 40px 12px 14px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
   #install b{color:var(--accent)}
-  #install button{position:absolute;top:6px;right:6px;background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer}
+  #install button{position:absolute;top:4px;right:4px;width:36px;height:36px;background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer}
 
-  /* Toolbar */
-  #bar{position:absolute;z-index:1000;top:calc(10px + env(safe-area-inset-top));left:10px;right:60px;display:flex;gap:6px;
-    overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-  #bar::-webkit-scrollbar{display:none}
-  #bar button,#panel button{flex:none;border:1px solid var(--line);background:var(--panel);color:var(--fg);
-    border-radius:10px;padding:8px 11px;font:inherit;cursor:pointer;white-space:nowrap;
-    backdrop-filter:blur(6px);box-shadow:0 2px 8px rgba(0,0,0,.35)}
-  #bar button:hover,#panel button:hover{border-color:var(--accent)}
-  #bar button.on{background:var(--accent);color:#1b1408;border-color:var(--accent);font-weight:600}
-  #area{flex:none;align-self:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;
-    padding:8px 11px;color:var(--muted);white-space:nowrap}
-  #area:empty{display:none}
+  /* Leiste */
+  #bar{position:absolute;z-index:1000;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));
+    right:calc(12px + env(safe-area-inset-right));display:flex;gap:6px;max-width:520px}
+  .tb{flex:1;min-width:0;height:58px;border-radius:14px;background:var(--panel);border:1px solid var(--line);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12.5px;font-weight:500;
+    cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+  .tb svg,.fab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .tb.more{flex:0 0 56px}
+  .tb.on{background:var(--accent);color:var(--accInk);border-color:var(--accent)}
+  .pills{position:absolute;z-index:1000;top:calc(78px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));
+    right:calc(12px + env(safe-area-inset-right));display:flex;justify-content:space-between;gap:8px;pointer-events:none;max-width:520px}
+  .pill{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px;
+    font-size:13px;color:var(--muted);white-space:nowrap;cursor:pointer}
+  #area{cursor:default;color:var(--fg)}
+  #area:empty{visibility:hidden}
 
-  /* Panel */
-  #panel{position:absolute;z-index:1000;left:10px;bottom:10px;width:min(440px,calc(100% - 20px));
-    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;
-    backdrop-filter:blur(8px);box-shadow:0 4px 18px rgba(0,0,0,.45)}
-  .now{display:flex;align-items:center;gap:12px}
-  #compass{width:62px;height:62px;flex:none}
-  #wTitle{font-size:17px;font-weight:650}
-  #wSub{color:var(--muted);font-size:13px;margin-top:2px}
-  #wObs{color:#9fd3ff;font-size:12px;margin-top:3px}
+  /* Menü „Mehr“ */
+  #menu{position:absolute;z-index:1200;top:calc(76px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));
+    width:250px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.55)}
+  #menu[hidden]{display:none}
+  #menu button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;padding:0 12px;
+    background:none;border:0;border-radius:10px;text-align:left;font-size:15.5px;cursor:pointer}
+  #menu button:hover{background:var(--panel2)}
+  #menu small{color:var(--muted);font-size:12.5px}
+  #menu hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+  #menu .red{color:var(--dangerFg)}
+  #menu button.armed{background:var(--danger);color:#fff}
+
+  /* Standort-Knopf */
+  .fab{position:absolute;z-index:1000;right:calc(12px + env(safe-area-inset-right));bottom:calc(var(--panelH) + 14px);
+    width:50px;height:50px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;
+    cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+
+  /* Wind-Panel */
+  #panel{position:absolute;z-index:1000;left:12px;bottom:12px;width:min(440px,calc(100% - 24px));
+    background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:14px 16px 12px;
+    backdrop-filter:blur(8px);box-shadow:0 8px 28px rgba(0,0,0,.5)}
+  .now{display:flex;align-items:center;gap:14px}
+  #compass{width:76px;height:76px;flex:none}
+  #arr{transform-origin:38px 38px;transition:transform .5s}
+  #wTitle{font:700 21px/1.15 var(--tf)}
+  #wSub{color:var(--muted);font-size:13.5px;margin-top:3px}
+  #wObs{color:var(--accent);font-size:12.5px;margin-top:3px}
   #wObs:empty{display:none}
   .now .grow{flex:1;min-width:0}
-  #panel button.small{padding:6px 9px;box-shadow:none}
-  .time{display:flex;align-items:center;gap:10px;margin-top:10px}
-  #slider{flex:1;accent-color:var(--accent)}
-  #tLabel{min-width:86px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
-  #strip{display:flex;gap:4px;overflow-x:auto;margin-top:8px;padding-bottom:4px;scrollbar-width:thin}
-  .hr{flex:none;width:40px;text-align:center;border-radius:8px;padding:4px 0;cursor:pointer;
+  #bRefresh{flex:none;width:44px;height:44px;border-radius:50%;background:none;border:1px solid var(--line);color:var(--muted);font-size:18px;cursor:pointer}
+  #bRefresh:disabled{opacity:.4}
+  .time{display:flex;align-items:center;gap:12px;margin:12px 0 6px}
+  #slider{flex:1;height:32px;margin:0;background:none;-webkit-appearance:none;appearance:none}
+  #slider::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--panel2)}
+  #slider::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--bg)}
+  #slider::-moz-range-track{height:6px;border-radius:3px;background:var(--panel2)}
+  #slider::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:var(--accent)}
+  #tLabel{min-width:72px;text-align:right;font:700 15px/1 var(--tf);font-variant-numeric:tabular-nums}
+  #strip{display:flex;gap:5px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+  #strip::-webkit-scrollbar{display:none}
+  .hr{flex:none;width:46px;text-align:center;border-radius:10px;padding:5px 0;cursor:pointer;
     border:1px solid transparent;font-size:11px;color:var(--muted)}
   .hr.sel{border-color:var(--accent);color:var(--fg)}
   .hr svg{width:20px;height:20px;display:block;margin:2px auto}
-  .hr b{display:block;color:var(--fg);font-size:12px}
-  .opts{display:flex;gap:14px;align-items:center;margin-top:6px;color:var(--muted);font-size:12px;flex-wrap:wrap}
-  .opts label{display:flex;gap:5px;align-items:center;cursor:pointer}
-  #fetched{margin-left:auto}
+  .hr b{display:block;color:var(--fg);font-size:12.5px}
+  .opts{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .tg{display:flex;align-items:center;min-height:34px;border:1px solid var(--line);border-radius:999px;padding:0 12px;
+    font-size:13px;color:var(--muted);cursor:pointer}
+  .tg input{position:absolute;opacity:0;pointer-events:none}
+  .tg:has(input:checked){border-color:var(--accent);color:var(--fg)}
+  .tg:has(input:checked)::before{content:"●";color:var(--accent);margin-right:6px;font-size:10px}
+  .tg:has(input:focus-visible){outline:2px solid var(--accent)}
+  #fetched{margin-left:auto;color:var(--muted);font-size:11.5px}
 
-  #toast{position:absolute;z-index:1100;left:50%;top:60px;transform:translateX(-50%) translateY(-10px);
-    background:#111a14;border:1px solid var(--accent);color:var(--fg);padding:9px 14px;border-radius:10px;
-    opacity:0;pointer-events:none;transition:.2s;max-width:calc(100% - 32px)}
+  #toast{position:absolute;z-index:1300;left:50%;top:calc(124px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-8px);
+    background:var(--panel);border:1px solid var(--accent);color:var(--fg);padding:10px 15px;border-radius:12px;
+    opacity:0;pointer-events:none;transition:.2s;max-width:calc(100% - 32px);box-shadow:0 8px 24px rgba(0,0,0,.5)}
   #toast.on{opacity:1;transform:translateX(-50%)}
   .placing #map{cursor:crosshair}
 
-  /* Stand markers */
+  /* Sitze */
   .stand-ic{display:flex;flex-direction:column;align-items:center}
-  .stand{width:26px;height:26px;border-radius:7px;background:#3b2a14;border:2px solid var(--accent);color:#fff;
-    font-weight:700;display:grid;place-items:center;box-shadow:0 1px 5px rgba(0,0,0,.6);font-size:13px}
+  .stand{width:30px;height:30px;border-radius:50%;background:#5a3a17;border:2px solid #c9a24a;color:#fff;
+    font:700 14px/1 var(--tf);display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.6)}
   .stand.t-kanzel{background:#5a3412}.stand.t-leiter{background:#2c3b1e}
   .stand.t-bock{background:#4a1f1f}.stand.t-schirm{background:#24333a}
-  .lbl{margin-top:2px;white-space:nowrap;font-size:11px;background:rgba(0,0,0,.65);color:#fff;padding:0 5px;border-radius:4px}
+  .editing .stand{border-style:dashed;box-shadow:0 0 0 4px rgba(201,162,74,.35),0 2px 6px rgba(0,0,0,.6)}
+  .lbl{margin-top:3px;white-space:nowrap;font-size:11.5px;background:rgba(0,0,0,.62);color:#f3ecd9;padding:1px 6px;border-radius:5px}
   .lbl:empty{display:none}
 
-  /* Popup */
-  .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#1d2a20;color:var(--fg)}
-  .leaflet-container a.leaflet-popup-close-button{color:var(--muted)}
-  .sp{display:grid;gap:7px;min-width:210px}
-  .sp label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
-  .sp input,.sp select,.sp textarea{font:inherit;color:var(--fg);background:rgba(255,255,255,.07);
-    border:1px solid var(--line);border-radius:7px;padding:6px 8px;width:100%}
-  .sp select option{background:#1d2a20}
+  /* Popups */
+  .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--fg);border:1px solid var(--line)}
+  .leaflet-popup-content-wrapper{border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .leaflet-popup-content{font:15px/1.4 var(--uf);margin:14px}
+  .leaflet-container a.leaflet-popup-close-button{color:var(--muted);width:32px;height:32px;font-size:22px;line-height:30px}
+  .sp{display:grid;gap:9px;min-width:230px}
+  .sp label{display:grid;gap:3px;font-size:12.5px;color:var(--muted)}
+  .sp input,.sp select,.sp textarea{font:inherit;font-size:16px;color:var(--fg);background:var(--panel2);
+    border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%}
+  .sp select option{background:#283a2b}
   .sp .row{display:flex;align-items:center;gap:8px;justify-content:space-between}
-  .sp .wd{font-size:12px;color:var(--accent)}
-  .sp .del.armed{background:#c0392b;border-color:#e05a4a}
-  #bar button.armed{background:#c0392b;border-color:#e05a4a;color:#fff}
-  .sp .del{background:#5a1d1d;color:#fff;border:1px solid #8a3030;border-radius:7px;padding:6px 10px;cursor:pointer;font:inherit}
+  .sp .wd{font-size:13px;color:var(--accent)}
+  .sp .ha{font-size:13px;color:var(--muted)}
+  .sp .hint{font-size:12px;color:var(--muted)}
+  .sp .del{background:none;color:var(--fg);border:1px solid var(--danger);border-radius:10px;padding:9px 13px;cursor:pointer;font:inherit;font-size:14px}
+  .sp .del.armed{background:var(--danger);color:#fff}
 
-  /* Login */
+  /* Anmeldung */
   #login{position:fixed;inset:0;z-index:2000;background:var(--bg);display:grid;place-items:center;padding:20px}
   #login[hidden]{display:none}
-  #login .box{width:min(340px,100%);display:grid;gap:12px}
-  #login h1{margin:0;font-size:22px;color:var(--accent)}
+  #login .box{width:min(360px,100%);display:grid;gap:14px}
+  #login .lg{display:flex;align-items:center;gap:12px}
+  #login .lg svg{width:52px;height:52px}
+  #login h1{margin:0;font:700 28px/1 var(--tf)}
   #login p{margin:0;color:var(--muted)}
-  #login form{display:grid;gap:8px}
+  #login form{display:grid;gap:9px}
   #login form[hidden]{display:none}
-  #login input{font:inherit;font-size:16px;color:var(--fg);background:rgba(255,255,255,.07);border:1px solid var(--line);
-    border-radius:9px;padding:10px 12px;width:100%;-webkit-user-select:text;user-select:text}
-  #login button{font:inherit;border:1px solid var(--accent);background:var(--accent);color:#1b1408;font-weight:600;
-    border-radius:9px;padding:10px 12px;cursor:pointer}
-  #login button.alt{background:none;color:var(--muted);border-color:var(--line);font-weight:400}
+  #login input{font:inherit;font-size:16px;color:var(--fg);background:var(--panel2);border:1px solid var(--line);
+    border-radius:12px;padding:13px 14px;width:100%;-webkit-user-select:text;user-select:text}
+  #login button{border:0;background:var(--accent);color:var(--accInk);font-weight:700;border-radius:12px;padding:14px;cursor:pointer}
   #login button:disabled{opacity:.5}
-  .sp .ha{font-size:12px;color:var(--muted)}
 
   @media (max-width:600px){
-    #panel{left:0;right:0;bottom:0;width:100%;border-radius:14px 14px 0 0;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-    #bar{left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top))}
-    #bar .t{display:none}
+    #panel{left:0;right:0;bottom:0;width:100%;border-radius:22px 22px 0 0;border-width:1px 0 0;
+      padding-bottom:calc(12px + env(safe-area-inset-bottom))}
   }
+  @media (prefers-reduced-motion:reduce){ #arr,#toast{transition:none} }
 </style>
 </head>
 <body>
 <div id="map"></div>
 
 <div id="bar">
-  <button id="bDraw" title="Reviergrenze zeichnen">✏️ <span class="t">Revier zeichnen</span></button>
-  <button id="bEdit" title="Reviergrenze bearbeiten">🛠 <span class="t">Bearbeiten</span></button>
-  <button id="bClear" title="Reviergrenze löschen">🗑 <span class="t">Revier löschen</span></button>
-  <button id="bStand" title="Ansitzeinrichtung setzen">➕ <span class="t">Sitz setzen</span></button>
-  <button id="bLocate" title="Mein Standort">📍 <span class="t">Standort</span></button>
-  <button id="bExport" title="Revier und Sitze als GeoJSON speichern">⬇️ <span class="t">Export</span></button>
-  <button id="bImport" title="GeoJSON laden">⬆️ <span class="t">Import</span></button>
-  <button id="bSync" title="Cloud-Abgleich – antippen zum Abgleichen">☁️ <span class="t">…</span></button>
-  <button id="bLogout" title="Abmelden">🚪 <span class="t">Abmelden</span></button>
-  <span id="area"></span>
+  <button id="bDraw" class="tb" title="Reviergrenze zeichnen"><svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg><span>Revier</span></button>
+  <button id="bStand" class="tb" title="Sitz setzen"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Sitz</span></button>
+  <button id="bEdit" class="tb" title="Reviere und Sitze bearbeiten / verschieben"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg><span>Bearbeiten</span></button>
+  <button id="bMore" class="tb more" title="Weitere Funktionen" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg><span>Mehr</span></button>
 </div>
+<div class="pills">
+  <span id="area" class="pill"></span>
+  <button id="bSync" class="pill" title="Cloud-Abgleich – antippen zum Abgleichen">…</button>
+</div>
+<div id="menu" role="menu" hidden>
+  <button id="bExport" role="menuitem">Als Datei sichern <small>GeoJSON</small></button>
+  <button id="bImport" role="menuitem">Datei laden</button>
+  <button id="bNight" role="menuitem">Nachtmodus <small id="nightState">aus</small></button>
+  <hr>
+  <button id="bClear" role="menuitem" class="red">Alle Reviere löschen</button>
+  <button id="bLogout" role="menuitem">Abmelden</button>
+</div>
+<button id="bLocate" class="fab" title="Mein Standort" aria-label="Mein Standort"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
 
 <div id="login" hidden>
   <div class="box">
-    <h1>Revier &amp; Wind</h1>
-    <p id="lMsg">Bitte anmelden.</p>
+    <div class="lg"><svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="36" fill="none" stroke="#c9a24a" stroke-width="2"/><path d="M38 12 L46 38 L38 33 L30 38Z" fill="#c9a24a"/><path d="M38 64 L46 38 L38 43 L30 38Z" fill="#a6b199" opacity=".6"/></svg><h1>Revier &amp; Wind</h1></div>
+    <p id="lMsg">Melde dich an, damit deine Reviere und Sitze auf allen Geräten gleich sind.</p>
     <form id="fLogin">
       <input type="email" id="lMail" name="email" autocomplete="username" required placeholder="E-Mail-Adresse">
       <input type="password" id="lPass" name="password" autocomplete="current-password" required placeholder="Passwort">
@@ -156,22 +210,19 @@
 
 <div id="panel">
   <div class="now">
-    <svg id="compass" viewBox="0 0 60 60" aria-hidden="true">
-      <circle cx="30" cy="30" r="27" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.25)"/>
-      <text x="30" y="11" text-anchor="middle" font-size="8" fill="#a9b8a6">N</text>
-      <text x="52" y="33" text-anchor="middle" font-size="8" fill="#a9b8a6">O</text>
-      <text x="30" y="55" text-anchor="middle" font-size="8" fill="#a9b8a6">S</text>
-      <text x="8"  y="33" text-anchor="middle" font-size="8" fill="#a9b8a6">W</text>
-      <g id="arr" style="transform-origin:30px 30px;transition:transform .4s">
-        <path d="M30 13 L38 30 L32.5 28 L32.5 46 L27.5 46 L27.5 28 L22 30 Z" fill="#e0a526"/>
-      </g>
+    <svg id="compass" viewBox="0 0 76 76" aria-hidden="true">
+      <circle cx="38" cy="38" r="37" fill="var(--panel2)" stroke="var(--line)"/>
+      <g id="ticks"></g>
+      <text x="38" y="20" text-anchor="middle" font-size="9" font-weight="700" fill="var(--accent)" font-family="Alegreya,Georgia,serif">N</text>
+      <g id="arr"><path d="M38 17 L45 38 L38 34 L31 38Z" fill="var(--accent)"/><path d="M38 59 L45 38 L38 42 L31 38Z" fill="var(--muted)" opacity=".6"/></g>
+      <circle cx="38" cy="38" r="3" fill="var(--panel2)" stroke="var(--accent)"/>
     </svg>
     <div class="grow">
       <div id="wTitle">Wind wird geladen…</div>
       <div id="wSub">&nbsp;</div>
       <div id="wObs"></div>
     </div>
-    <button id="bRefresh" class="small" title="Winddaten neu laden">⟳</button>
+    <button id="bRefresh" title="Winddaten neu laden" aria-label="Winddaten neu laden">⟳</button>
   </div>
   <div class="time">
     <input type="range" id="slider" min="0" max="47" value="0" aria-label="Vorhersagezeit">
@@ -179,8 +230,8 @@
   </div>
   <div id="strip"></div>
   <div class="opts">
-    <label><input type="checkbox" id="cCones" checked> Witterungskegel</label>
-    <label><input type="checkbox" id="cParts" checked> Windpfeile</label>
+    <label class="tg"><input type="checkbox" id="cCones" checked>Witterungskegel</label>
+    <label class="tg"><input type="checkbox" id="cParts" checked>Windpfeile</label>
     <span id="fetched"></span>
   </div>
 </div>
@@ -209,7 +260,7 @@ const TYPES = {
   bock:    {l:'Drückjagdbock', c:'D'},
   schirm:  {l:'Bodensitz / Schirm', c:'S'}
 };
-const REVIER_STYLE = {color:'#e0a526', weight:3, fillColor:'#e0a526', fillOpacity:.07};
+const REVIER_STYLE = {color:'#c9a24a', weight:3, fillColor:'#c9a24a', fillOpacity:.07};
 
 function toast(msg, ms = 2600){
   const t = $('#toast'); t.textContent = msg; t.classList.add('on');
@@ -268,7 +319,7 @@ function hookRevier(l){
   l.setStyle(REVIER_STYLE);
   l.on('pm:edit pm:dragend pm:markerdragend pm:vertexremoved', saveRevier);
   l.on('click', e => {   // Popup nur, wenn gerade nicht gezeichnet / Sitz gesetzt / bearbeitet wird
-    if (placing || map.pm.globalDrawModeEnabled() || map.pm.globalEditModeEnabled()) return;
+    if (placing || map.pm.globalDrawModeEnabled() || editing) return;
     L.popup({minWidth:220}).setLatLng(e.latlng).setContent(revierPopup(l)).openOn(map);
   });
 }
@@ -330,6 +381,7 @@ function newRevier(geom, name){
 }
 
 $('#bDraw').onclick = () => {
+  if (editing) { setEditing(false); saveRevier(); }
   stopPlacing();
   if (map.pm.globalDrawModeEnabled()) { map.pm.disableDraw(); $('#bDraw').classList.remove('on'); return; }
   map.pm.enableDraw('Polygon', {pathOptions:REVIER_STYLE, finishOn:null});
@@ -344,20 +396,28 @@ map.on('pm:create', e => {
   addRevierLayer(r); updateArea(); queueWind(600);
   toast(`„${r.name}“ gespeichert. Antippen zum Umbenennen.`);
 });
+// Bearbeiten-Modus: Reviergrenzen verändern UND Sitze verschieben (sonst sind Sitze fest)
+let editing = false;
+function setEditing(on){
+  editing = on;
+  if (on && !map.pm.globalEditModeEnabled() && revierGroup.getLayers().length) map.pm.enableGlobalEditMode();
+  if (!on && map.pm.globalEditModeEnabled()) map.pm.disableGlobalEditMode();
+  markers.forEach(m => on ? m.dragging.enable() : m.dragging.disable());
+  document.body.classList.toggle('editing', on);
+  $('#bEdit').classList.toggle('on', on);
+}
 $('#bEdit').onclick = () => {
   stopPlacing();
-  if (!revierGroup.getLayers().length && !map.pm.globalEditModeEnabled()) return toast('Noch kein Revier gezeichnet.');
-  map.pm.toggleGlobalEditMode();
-  const on = map.pm.globalEditModeEnabled();
-  $('#bEdit').classList.toggle('on', on);
-  if (on) toast('Eckpunkte ziehen. Mittelpunkte ziehen fügt Punkte hinzu, Rechtsklick entfernt einen.', 4000);
-  else saveRevier();
+  if (!editing && !revierGroup.getLayers().length && !state.stands.length) return toast('Noch nichts zum Bearbeiten da.');
+  setEditing(!editing);
+  if (editing) toast('Sitze und Eckpunkte jetzt verschiebbar. Fertig: „Bearbeiten“ erneut antippen.', 4000);
+  else { saveRevier(); toast('Bearbeiten beendet.'); }
 };
 $('#bClear').addEventListener('click', e => {
   if (!revierGroup.getLayers().length) { e.stopImmediatePropagation(); toast('Kein Revier vorhanden.'); }
 });
-armButton($('#bClear'), '🗑 Alle Reviere löschen?', () => {
-  if (map.pm.globalEditModeEnabled()) { map.pm.disableGlobalEditMode(); $('#bEdit').classList.remove('on'); }
+armButton($('#bClear'), 'Wirklich alle löschen?', () => {
+  if (editing) setEditing(false);
   revierGroup.clearLayers();
   for (const r of state.reviere) touch('revier', r, true);
   state.reviere = []; save(); updateArea(); queueWind(600);
@@ -410,7 +470,8 @@ function standIcon(s){
     html:`<div class="stand t-${s.type}">${t.c}</div><div class="lbl">${esc(s.name || '')}</div>`});
 }
 function addMarker(s){
-  const m = L.marker([s.lat, s.lng], {icon:standIcon(s), draggable:true, pmIgnore:true, autoPan:true}).addTo(standGroup);
+  const m = L.marker([s.lat, s.lng], {icon:standIcon(s), draggable:false, pmIgnore:true, autoPan:true}).addTo(standGroup);
+  if (editing) m.dragging.enable();
   m.bindPopup(() => standPopup(s, m), {minWidth:220});
   m.on('popupopen', () => { selected = s.id; if (wind) buildStrip(); });
   m.on('popupclose', () => { if (selected === s.id) { selected = null; popupWd = null; if (wind) buildStrip(); } });
@@ -424,7 +485,8 @@ function standPopup(s, m){
     <label>Name<input name="n" maxlength="40"></label>
     <label>Typ<select name="t">${Object.entries(TYPES).map(([k,v]) => `<option value="${k}">${v.l}</option>`).join('')}</select></label>
     <label>Notiz<textarea name="o" rows="2" placeholder="z. B. Wechsel von Nordost, gut bei W-Wind"></textarea></label>
-    <div class="row"><span class="wd"></span><button class="del" type="button">Entfernen</button></div>`;
+    <div class="wd"></div>
+    <div class="row"><span class="hint">Verschieben über „Bearbeiten“</span><button class="del" type="button">Entfernen</button></div>`;
   const n = el.querySelector('[name=n]'), t = el.querySelector('[name=t]'), o = el.querySelector('[name=o]');
   n.value = s.name; t.value = s.type; o.value = s.note;
   const upd = () => { s.name = n.value; s.type = t.value; s.note = o.value; touch('stand', s); m.setIcon(standIcon(s)); };
@@ -458,8 +520,8 @@ function drawCones(){
     const len = 300 + Math.min(w.s, 30) * 8;
     const pts = [[s.lat, s.lng]];
     for (let a = -half; a <= half; a += half / 6) pts.push(offset(s.lat, s.lng, to + a, len));
-    L.polygon(pts, {pmIgnore:true, interactive:false, stroke:true, weight:2, color:'#ff6a1a',
-      fillColor:'#ff8a3d', fillOpacity:.32, dashArray:'5 4'}).addTo(coneGroup);
+    L.polygon(pts, {pmIgnore:true, interactive:false, stroke:true, weight:2, color:'#d9893b',
+      fillColor:'#d9893b', fillOpacity:.3, dashArray:'5 4'}).addTo(coneGroup);
   }
 }
 $('#cCones').onchange = drawCones;
@@ -598,7 +660,7 @@ function buildStrip(){
     wind.pts.forEach((_, i) => { const o = toUV(pointVals(i, t)); u += w[i]*o.u; v += w[i]*o.v; g += w[i]*o.g; });
     const r = fromUV(u, v, g);
     const lab = t === 0 ? 'jetzt' : new Date(wind.times[wind.start + t] * 1000).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
-    const col = r.s < 8 ? '#cfe3c9' : r.s < 20 ? '#e0a526' : '#ff6b3d';
+    const col = r.s < 8 ? '#cfe3c9' : r.s < 20 ? '#c9a24a' : '#d9893b';
     out.push(`<div class="hr" data-t="${t}" title="${timeLabel(t)}: aus ${dirName(r.d)}, ${Math.round(r.s)} km/h, Böen ${Math.round(r.g)}">${lab}
       <svg viewBox="0 0 20 20"><path d="M10 2 L15 11 L11.5 10 L11.5 18 L8.5 18 L8.5 10 L5 11 Z" fill="${col}" transform="rotate(${(r.d + 180) % 360} 10 10)"/></svg>
       <b>${Math.round(r.s)}</b></div>`);
@@ -714,6 +776,25 @@ $('#file').onchange = async () => {
     toast(`Importiert: ${polys.length} Fläche(n), ${points.length} Sitz(e).`);
   } catch(e) { toast('Datei konnte nicht gelesen werden (GeoJSON erwartet).'); }
 };
+
+/* ---------- Menü „Mehr“ + Nachtmodus ---------- */
+function showMenu(on){ $('#menu').hidden = !on; $('#bMore').classList.toggle('on', on); $('#bMore').setAttribute('aria-expanded', on); }
+$('#bMore').onclick = e => { e.stopPropagation(); showMenu($('#menu').hidden); };
+document.addEventListener('click', e => { if (!$('#menu').hidden && !e.target.closest('#menu')) showMenu(false); });
+for (const id of ['#bExport', '#bImport', '#bNight']) $(id).addEventListener('click', () => showMenu(false));
+function setNight(on){
+  document.body.classList.toggle('night', on);
+  $('#nightState').textContent = on ? 'an' : 'aus';
+  document.querySelector('meta[name=theme-color]').content = on ? '#000000' : '#1d2a1f';
+  try { localStorage.setItem('rw.night', on ? '1' : '0'); } catch(e) {}
+}
+$('#bNight').onclick = () => setNight(!document.body.classList.contains('night'));
+try { setNight(localStorage.getItem('rw.night') === '1'); } catch(e) {}
+// Kompass-Skala (32 Striche, Hauptrichtungen kräftiger)
+$('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
+  const a = i * 11.25 * D2R, r1 = i % 8 ? 33 : 29;
+  return `<line x1="${38 + r1 * Math.sin(a)}" y1="${38 - r1 * Math.cos(a)}" x2="${38 + 36 * Math.sin(a)}" y2="${38 - 36 * Math.cos(a)}" stroke="var(--accent)" stroke-width="${i % 8 ? 1 : 2}" opacity="${i % 2 ? .45 : .9}"/>`;
+}).join('');
 
 /* ---------- App / Offline ---------- */
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
@@ -831,7 +912,7 @@ $('#fLogin').onsubmit = async e => {
   else $('#lMsg').textContent = 'Bitte anmelden.';
 };
 
-armButton($('#bLogout'), '🚪 Abmelden?', async () => {
+armButton($('#bLogout'), 'Wirklich abmelden?', async () => {
   if (pending() && !confirmLogout) { confirmLogout = true; toast(`${pending()} Änderung(en) noch nicht in der Cloud – nochmal „Abmelden“ zum Verwerfen.`, 4000); return; }
   try { await sb.auth.signOut({scope:'local'}); } catch(e) {}
   try { localStorage.removeItem(LS); } catch(e) {}
