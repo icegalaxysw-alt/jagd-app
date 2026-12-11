@@ -231,6 +231,7 @@
   .kmeta{margin-top:12px;font-size:13px;color:var(--muted)}
   .kgo{width:100%;margin-top:14px;min-height:50px;border:0;border-radius:14px;background:var(--accent);color:var(--accInk);font-weight:700;font-size:16px;cursor:pointer}
   .kgo:disabled{opacity:.45}
+  .kgo.alt{background:none;color:var(--fg);border:1px solid var(--line);margin:0 0 6px;min-height:44px;font-size:14.5px}
   #sSum{font-size:14px;margin-bottom:10px}
   #sSum:empty::before{content:"Noch keine Abschüsse erfasst.";color:var(--muted)}
   .kitem{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
@@ -328,6 +329,7 @@
   <div class="sh">
     <div class="sh-head"><h2>Strecke</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
     <div id="sSum"></div>
+    <button class="kgo alt" id="sExport" type="button">Strecke als Tabelle sichern (CSV)</button>
     <div id="sList"></div>
   </div>
 </div>
@@ -1164,6 +1166,24 @@ async function renderStrecke(){
   }));
 }
 $('#sList').addEventListener('click', e => { const b = e.target.closest('[data-share]'); if (b) shareKill(sItems[+b.dataset.share]); });
+// Sicherung: alle Abschüsse als CSV (Semikolon, UTF-8 mit BOM → öffnet sauber in Excel/Numbers)
+$('#sExport').onclick = () => {
+  if (!sItems.length) return toast('Noch keine Abschüsse erfasst.');
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const num = (v, d) => v == null ? '' : v.toFixed(d).replace('.', ',');
+  const rows = [['Datum', 'Uhrzeit', 'Tierart', 'Geschlecht', 'Gewicht kg', 'Revier', 'Sitz', 'Breite', 'Länge', 'Karte']];
+  for (const k of [...sItems].reverse()) {
+    const t = new Date(k.ts);
+    rows.push([t.toLocaleDateString('de-DE'), t.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'}), artName(k.art), sexName(k.sex),
+      k.kg ? String(k.kg).replace('.', ',') : '', k.revier, k.sitz, num(k.lat, 5), num(k.lng, 5),
+      k.lat != null ? `https://maps.google.com/?q=${k.lat.toFixed(5)},${k.lng.toFixed(5)}` : '']);
+  }
+  const name = 'Strecke-' + new Date().toISOString().slice(0, 10) + '.csv';
+  const f = new File(['\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n')], name, {type:'text/csv'});
+  if (navigator.canShare && navigator.canShare({files:[f]}))
+    navigator.share({files:[f], title:name}).catch(e => { if (e.name !== 'AbortError') toast('Sichern nicht möglich: ' + e.message); });
+  else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+};
 $('#bStrecke').onclick = () => { showMenu(false); openOv('#strecke', true); renderStrecke().catch(e => toast('Strecke nicht lesbar: ' + e.message)); };
 
 /* ---------- Menü „Mehr“ + Nachtmodus ---------- */
@@ -1188,7 +1208,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 11;
+const APP_VERSION = 12;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadCtrl = !!navigator.serviceWorker.controller;
