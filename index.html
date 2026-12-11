@@ -195,6 +195,7 @@
   .hr b{font-size:11.5px}
   #fetched{font-size:10.5px;color:var(--muted);text-align:right;margin-top:2px}
   @media (max-width:600px){ #panel{padding-bottom:calc(6px + env(safe-area-inset-bottom))} }
+  #ver{padding:6px 12px 4px;font-size:12px;color:var(--muted)}
   @media (prefers-reduced-motion:reduce){ #arr,#toast{transition:none} }
 </style>
 </head>
@@ -220,6 +221,7 @@
   <hr>
   <button id="bClear" role="menuitem" class="red">Alle Reviere löschen</button>
   <button id="bLogout" role="menuitem">Abmelden</button>
+  <div id="ver"></div>
 </div>
 <button id="bLocate" class="fab" title="Mein Standort" aria-label="Mein Standort"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
 
@@ -820,9 +822,24 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 }).join('');
 
 /* ---------- App / Offline ---------- */
+// Version: bei jedem Upload erhöhen (auch VERSION in sw.js). Neue Version wird beim Zurückkehren
+// in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
+const APP_VERSION = 5;
+$('#ver').textContent = 'Version ' + APP_VERSION;
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));
+  const hadCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(reg => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(e => console.warn('SW', e));
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadCtrl || reloading) return;
+    reloading = true;
+    try { sessionStorage.setItem('rw.updated', '1'); } catch(e) {}
+    location.reload();
+  });
 }
+try { if (sessionStorage.getItem('rw.updated')) { sessionStorage.removeItem('rw.updated'); setTimeout(() => toast(`Neue Version geladen (Version ${APP_VERSION}).`), 800); } } catch(e) {}
 (() => {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;

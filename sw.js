@@ -1,6 +1,7 @@
 // Service Worker: App offline verfügbar, besuchte Kartenkacheln werden zwischengespeichert,
 // Winddaten immer frisch aus dem Netz (offline: letzter bekannter Stand).
-const V = 'rw-v4';
+const VERSION = 5;             // bei jedem Upload erhöhen (auch APP_VERSION in index.html)
+const V = 'rw-v' + VERSION;
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
@@ -16,7 +17,7 @@ const DATA_HOSTS = /api\.open-meteo\.com|api\.brightsky\.dev/;
 const MAX_TILES = 4000;
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, {cache:'reload'})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(
@@ -57,9 +58,19 @@ self.addEventListener('fetch', e => {
     }))));
     return;
   }
+  // App-Seite: zuerst frisch aus dem Netz (am Browser-Cache vorbei), nach 3 s oder offline aus dem Speicher
+  if (req.mode === 'navigate') {
+    e.respondWith((async () => {
+      const cache = await caches.open(V);
+      const net = fetch(req, {cache:'no-store'}).then(r => { if (r.ok) cache.put('./index.html', r.clone()); return r; });
+      try { const r = await Promise.race([net, new Promise(res => setTimeout(res, 3000))]); if (r) return r; } catch(err) {}
+      return (await cache.match('./index.html')) || net;
+    })());
+    return;
+  }
   // App-Dateien: Cache zuerst, im Hintergrund aktualisieren
   e.respondWith(caches.match(req, {ignoreSearch: true}).then(hit => {
-    const net = fetch(req).then(r => {
+    const net = fetch(req, url.origin === location.origin ? {cache:'no-cache'} : undefined).then(r => {
       if (r.ok && (url.origin === location.origin || SHELL.includes(req.url))) {
         const cp = r.clone(); caches.open(V).then(c => c.put(req, cp));
       }
