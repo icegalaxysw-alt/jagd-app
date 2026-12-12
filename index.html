@@ -425,8 +425,8 @@ const standGroup = L.layerGroup().addTo(map);
 function hookRevier(l){
   l.setStyle(REVIER_STYLE);
   l.on('pm:edit pm:dragend pm:markerdragend pm:vertexremoved', saveRevier);
-  l.on('click', e => {   // Popup nur, wenn gerade nicht gezeichnet / Sitz gesetzt / bearbeitet wird
-    if (placing || map.pm.globalDrawModeEnabled() || editing) return;
+  l.on('click', e => {   // Popup (Name, löschen) nur im Modus „Bearbeiten“
+    if (!editing || placing || map.pm.globalDrawModeEnabled()) return;
     L.popup({minWidth:220}).setLatLng(e.latlng).setContent(revierPopup(l)).openOn(map);
   });
 }
@@ -501,7 +501,7 @@ map.on('pm:create', e => {
   map.removeLayer(e.layer);
   const r = newRevier(e.layer.toGeoJSON().geometry);
   addRevierLayer(r); updateArea(); queueWind(600);
-  toast(`„${r.name}“ gespeichert. Antippen zum Umbenennen.`);
+  toast(`„${r.name}“ gespeichert. Umbenennen: „Bearbeiten“, dann antippen.`);
 });
 // Bearbeiten-Modus: Reviergrenzen verändern UND Sitze verschieben (sonst sind Sitze fest)
 let editing = false;
@@ -517,7 +517,7 @@ $('#bEdit').onclick = () => {
   stopPlacing();
   if (!editing && !revierGroup.getLayers().length && !state.stands.length) return toast('Noch nichts zum Bearbeiten da.');
   setEditing(!editing);
-  if (editing) toast('Sitze und Eckpunkte jetzt verschiebbar. Fertig: „Bearbeiten“ erneut antippen.', 4000);
+  if (editing) toast('Sitze und Eckpunkte verschiebbar, Revier antippen für Name/Löschen. Fertig: „Bearbeiten“ erneut antippen.', 4000);
   else { saveRevier(); toast('Bearbeiten beendet.'); }
 };
 $('#bClear').addEventListener('click', e => {
@@ -1254,7 +1254,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 13;
+const APP_VERSION = 14;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadCtrl = !!navigator.serviceWorker.controller;
