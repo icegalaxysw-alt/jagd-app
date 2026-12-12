@@ -1,9 +1,9 @@
 // Service Worker: App offline verfügbar, besuchte Kartenkacheln werden zwischengespeichert,
 // Winddaten immer frisch aus dem Netz (offline: letzter bekannter Stand).
-const VERSION = 23;             // bei jedem Upload erhöhen (auch APP_VERSION in index.html)
+const VERSION = 24;             // bei jedem Upload erhöhen (auch APP_VERSION und ?v= in index.html)
 const V = 'rw-v' + VERSION;
 const SHELL = [
-  './', './index.html', './aufgaben.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
+  './', './index.html', './aufgaben.js?v=' + VERSION, './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
   'https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css',
@@ -70,7 +70,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   // App-Dateien: Cache zuerst, im Hintergrund aktualisieren
-  e.respondWith(caches.match(req, {ignoreSearch: true}).then(hit => {
+  e.respondWith(caches.match(req, {ignoreSearch: url.origin !== location.origin}).then(hit => {
     const net = fetch(req, url.origin === location.origin ? {cache:'no-cache'} : undefined).then(r => {
       if (r.ok && (url.origin === location.origin || SHELL.includes(req.url))) {
         const cp = r.clone(); caches.open(V).then(c => c.put(req, cp));
