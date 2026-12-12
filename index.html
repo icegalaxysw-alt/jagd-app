@@ -1254,7 +1254,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 14;
+const APP_VERSION = 15;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadCtrl = !!navigator.serviceWorker.controller;
@@ -1385,7 +1385,7 @@ $('#fLogin').onsubmit = async e => {
 armButton($('#bLogout'), 'Wirklich abmelden?', async () => {
   if (pending() && !confirmLogout) { confirmLogout = true; toast(`${pending()} Änderung(en) noch nicht in der Cloud – nochmal „Abmelden“ zum Verwerfen.`, 4000); return; }
   try { await sb.auth.signOut({scope:'local'}); } catch(e) {}
-  try { localStorage.removeItem(LS); } catch(e) {}
+  try { localStorage.removeItem(LS); localStorage.removeItem('revierteam.v1'); } catch(e) {}
   location.reload();
 });
 let confirmLogout = false;
@@ -1408,7 +1408,11 @@ if (state.reviere.length && !state.view) map.fitBounds(revierGroup.getBounds(), 
 state.stands.forEach(addMarker);
 setStatus();
 fetchWind(true);
+// Schnittstelle für das Modul „Revieraufgaben“ (aufgaben.js)
+window.RW = {map, sb, toast, esc, armButton, newId, showMenu, ownLayers:[revierGroup, coneGroup, standGroup],
+  prepare(){ stopPlacing(); if (map.pm.globalDrawModeEnabled()) map.pm.disableDraw(); if (editing) { setEditing(false); saveRevier(); } map.closePopup(); }};
 })();
 </script>
+<script src="aufgaben.js"></script>
 </body>
 </html>
