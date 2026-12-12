@@ -26,8 +26,7 @@ const einr = id => T.einrichtungen.find(e => e.id === id);
 const liveEinr = () => T.einrichtungen.filter(e => !e.deleted);
 const liveAuf = () => T.aufgaben.filter(a => !a.deleted);
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
-// Zuständig: niemand (offen), bis zu drei Personen oder alle Mitglieder
-const MAX_ZUST = 3;
+// Zuständig: niemand (offen), beliebig viele Personen oder alle Mitglieder
 const zust = a => a.zustaendige || [];
 const meins = a => a.an_alle || zust(a).includes(T.user);
 const zustText = a => a.an_alle ? 'Alle' : zust(a).map(nameOf).join(', ');
@@ -255,7 +254,7 @@ function taskForm(id, preset){
       .map(e => opt(e.id, `${e.name} (${TYP[e.typ][0]})`, a.einrichtung_id)).join('')}</select></label>
     <label>Priorität<select name="p">${Object.entries(PRIO).map(([k,v]) => opt(k, v, a.prioritaet)).join('')}</select></label>
     <label>Frist<input type="date" name="f"></label>
-    <fieldset class="wer"><legend>Zuständig (höchstens ${MAX_ZUST})</legend>
+    <fieldset class="wer"><legend>Zuständig</legend>
       <label><input type="checkbox" name="alle" ${a.an_alle ? 'checked' : ''}>Alle</label>
       ${[...T.mitglieder].sort((x, y) => x.name.localeCompare(y.name, 'de')).map(m =>
         `<label><input type="checkbox" name="z" value="${esc(m.user_id)}" ${zust(a).includes(m.user_id) ? 'checked' : ''}>${esc(m.name)}</label>`).join('')}
@@ -266,10 +265,7 @@ function taskForm(id, preset){
   f('t').value = a.titel; f('f').value = a.frist || '';
   const boxes = [...body.querySelectorAll('[name=z]')], alle = f('alle');
   alle.onchange = () => { if (alle.checked) boxes.forEach(b => b.checked = false); };
-  boxes.forEach(b => b.onchange = () => {
-    if (b.checked) alle.checked = false;
-    if (boxes.filter(x => x.checked).length > MAX_ZUST) { b.checked = false; toast(`Höchstens ${MAX_ZUST} Personen – oder „Alle“.`); }
-  });
+  boxes.forEach(b => b.onchange = () => { if (b.checked) alle.checked = false; });
   body.querySelector('[data-ok]').onclick = () => {
     const v = {titel:f('t').value.trim(), einrichtung_id:f('e').value || null, prioritaet:f('p').value, frist:f('f').value || null, an_alle:alle.checked, zustaendige:boxes.filter(b => b.checked).map(b => b.value)};
     if (!v.titel) return toast('Bitte einen Titel eingeben.');
