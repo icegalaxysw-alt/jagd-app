@@ -119,6 +119,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .titem.done .i b{text-decoration:line-through;opacity:.6}
   .titem .late{color:var(--dangerFg);font-weight:700}
   #tSheet .sp{min-width:0}
+  .mitgl{padding:10px 0;border-top:1px solid var(--line)}
 </style>`);
 document.body.insertAdjacentHTML('beforeend', `
 <div id="tTop">
@@ -305,6 +306,32 @@ $('#tFile').onchange = async () => {
   } catch(e) { toast('Datei nicht lesbar: ' + e.message); }
 };
 
+/* ---------- Mitglieder (nur Admin, nur mit Netz) ---------- */
+// Konten werden in Supabase angelegt; die Datenbank macht sie automatisch zu Mitgliedern.
+function showMembers(){
+  const body = openSheet('Mitglieder', 'mitglieder');
+  const list = [...T.mitglieder].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  body.innerHTML = list.map(m => { const self = m.user_id === T.user; return `<div class="sp mitgl" data-id="${esc(m.user_id)}">
+    <label>${self ? 'Du (Admin)' : 'Name'}<input maxlength="40" value="${esc(m.name)}"></label>
+    ${self ? '' : `<div class="row"><select aria-label="Rolle"><option value="mitglied">Mitglied</option>
+      <option value="admin" ${m.rolle === 'admin' ? 'selected' : ''}>Admin</option></select>
+      <button type="button" class="del" data-rm>Zugriff entziehen</button></div>`}</div>`; }).join('')
+    + '<p class="ha">Neue Konten legst du in Supabase an. Sie erscheinen nach dem nächsten Abgleich hier.</p>';
+  body.querySelectorAll('.mitgl').forEach(row => {
+    const id = row.dataset.id, inp = row.querySelector('input'), sel = row.querySelector('select'), rm = row.querySelector('[data-rm]');
+    inp.onchange = () => { const name = inp.value.trim(); if (name) member(sb.from('mitglieder').update({name})); else showMembers(); };
+    if (sel) sel.onchange = () => member(sb.from('mitglieder').update({rolle:sel.value}));
+    if (rm) armButton(rm, 'Wirklich entziehen?', () => member(sb.from('mitglieder').delete()));
+    async function member(q){
+      let ok = false;
+      if (navigator.onLine) try { const {data, error} = await q.eq('user_id', id).select(); ok = !error && data.length === 1; } catch(e) {}
+      toast(ok ? 'Gespeichert.' : 'Nicht gespeichert – dafür ist Netz nötig.', 4000);
+      if (ok) await sync();
+      if (view === 'mitglieder') showMembers();
+    }
+  });
+}
+
 /* ---------- Umschalten ---------- */
 function setMode(on){
   RW.prepare(); closeSheet(); $('#tMenu').hidden = true; placing = false; moving = null;
@@ -326,7 +353,7 @@ $('#tBar').onclick = e => {
   if (b.id !== 'tMore') { $('#tMenu').hidden = true; return b.dataset.go === 'liste' ? showList() : showTasks(b.dataset.go === 'meine'); }
   const menu = $('#tMenu');
   menu.innerHTML = `<button type="button" data-a="back">Ansitzkarte</button>
-    ${isAdmin() ? '<button type="button" data-a="load">Einrichtungen laden (GeoJSON)</button>' : ''}
+    ${isAdmin() ? '<button type="button" data-a="members">Mitglieder</button><button type="button" data-a="load">Einrichtungen laden (GeoJSON)</button>' : ''}
     <button type="button" data-a="night">Nachtmodus</button><p>${esc(me() ? `Angemeldet als ${me().name}${isAdmin() ? ' (Admin)' : ''}` : 'Nicht freigeschaltet')}</p>`;
   menu.hidden = !menu.hidden;
 };
@@ -335,6 +362,7 @@ document.addEventListener('click', e => {
   $('#tMenu').hidden = true;
   if (!b) return;
   if (b.dataset.a === 'back') setMode(false);
+  if (b.dataset.a === 'members') showMembers();
   if (b.dataset.a === 'load') $('#tFile').click();
   if (b.dataset.a === 'night') $('#bNight').click();
 });
