@@ -26,6 +26,11 @@ const einr = id => T.einrichtungen.find(e => e.id === id);
 const liveEinr = () => T.einrichtungen.filter(e => !e.deleted);
 const liveAuf = () => T.aufgaben.filter(a => !a.deleted);
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+// Zuständig: niemand (offen), bis zu drei Personen oder alle Mitglieder
+const MAX_ZUST = 3;
+const zust = a => a.zustaendige || [];
+const meins = a => a.an_alle || zust(a).includes(T.user);
+const zustText = a => a.an_alle ? 'Alle' : zust(a).map(nameOf).join(', ');
 const fmtDate = s => s ? new Date(s).toLocaleDateString('de-DE') : '';
 
 // Änderung lokal anwenden und vormerken. Aktualisierungen übertragen nur die geänderten Spalten.
@@ -120,6 +125,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .titem .late{color:var(--dangerFg);font-weight:700}
   #tSheet .sp{min-width:0}
   .mitgl{padding:10px 0;border-top:1px solid var(--line)}
+  .wer{border:1px solid var(--line);border-radius:10px;margin:0;padding:4px 12px 8px}
+  .sp .wer label{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:40px;margin:0;color:var(--fg);font-size:15px}
+  .sp .wer input{width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--accent)}
 </style>`);
 document.body.insertAdjacentHTML('beforeend', `
 <div id="tTop">
@@ -219,11 +227,11 @@ const sortAuf = (a, b) => (a.erledigt - b.erledigt) || (a.frist || '9999').local
 
 function showTasks(mine){
   const body = openSheet(mine ? 'Meine Aufgaben' : 'Aufgaben', mine ? 'meine' : 'alle');
-  const list = liveAuf().filter(a => !mine || a.zustaendig === T.user).sort(sortAuf);
+  const list = liveAuf().filter(a => !mine || meins(a)).sort(sortAuf);
   body.innerHTML = '<button class="kgo alt" type="button" data-add>Neue Aufgabe</button>' + (list.map(a => {
     const e = einr(a.einrichtung_id);
     const late = !a.erledigt && a.frist && a.frist < today();
-    const info = [e && e.name, a.zustaendig && !mine ? nameOf(a.zustaendig) : '', a.prioritaet !== 'normal' ? 'Priorität ' + PRIO[a.prioritaet] : ''].filter(Boolean).join(' · ');
+    const info = [e && e.name, mine ? '' : zustText(a), a.prioritaet !== 'normal' ? 'Priorität ' + PRIO[a.prioritaet] : ''].filter(Boolean).join(' · ');
     return `<div class="titem${a.erledigt ? ' done' : ''}" data-id="${esc(a.id)}"><input type="checkbox" ${a.erledigt ? 'checked' : ''} aria-label="erledigt">
       <div class="i"><b>${a.art === 'mangel' ? '⚠️ ' : ''}${esc(a.titel)}</b>${esc(info)}
       ${a.frist ? `<div class="${late ? 'late' : ''}">bis ${fmtDate(a.frist)}</div>` : ''}
@@ -238,7 +246,7 @@ function showTasks(mine){
 }
 
 function taskForm(id, preset){
-  const a = id ? T.aufgaben.find(x => x.id === id) : {titel:'', prioritaet:'normal', frist:null, zustaendig:null, einrichtung_id:null, ...preset};
+  const a = id ? T.aufgaben.find(x => x.id === id) : {titel:'', prioritaet:'normal', frist:null, zustaendige:[], an_alle:false, einrichtung_id:null, ...preset};
   const body = openSheet(id ? 'Bearbeiten' : a.art === 'mangel' ? 'Mangel melden' : 'Neue Aufgabe', 'form');
   const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === (cur || '') ? 'selected' : ''}>${esc(l)}</option>`;
   body.innerHTML = `<div class="sp">
@@ -247,13 +255,23 @@ function taskForm(id, preset){
       .map(e => opt(e.id, `${e.name} (${TYP[e.typ][0]})`, a.einrichtung_id)).join('')}</select></label>
     <label>Priorität<select name="p">${Object.entries(PRIO).map(([k,v]) => opt(k, v, a.prioritaet)).join('')}</select></label>
     <label>Frist<input type="date" name="f"></label>
-    <label>Zuständig<select name="z">${opt('', '– offen –', a.zustaendig)}${T.mitglieder.map(m => opt(m.user_id, m.name, a.zustaendig)).join('')}</select></label>
+    <fieldset class="wer"><legend>Zuständig (höchstens ${MAX_ZUST})</legend>
+      <label><input type="checkbox" name="alle" ${a.an_alle ? 'checked' : ''}>Alle</label>
+      ${[...T.mitglieder].sort((x, y) => x.name.localeCompare(y.name, 'de')).map(m =>
+        `<label><input type="checkbox" name="z" value="${esc(m.user_id)}" ${zust(a).includes(m.user_id) ? 'checked' : ''}>${esc(m.name)}</label>`).join('')}
+      <div class="ha">Nichts angekreuzt = offen</div></fieldset>
     <button class="kgo" type="button" data-ok>Speichern</button>
     ${id && isAdmin() ? '<button class="del" type="button" data-rm>Aufgabe löschen</button>' : ''}</div>`;
   const f = n => body.querySelector(`[name=${n}]`);
   f('t').value = a.titel; f('f').value = a.frist || '';
+  const boxes = [...body.querySelectorAll('[name=z]')], alle = f('alle');
+  alle.onchange = () => { if (alle.checked) boxes.forEach(b => b.checked = false); };
+  boxes.forEach(b => b.onchange = () => {
+    if (b.checked) alle.checked = false;
+    if (boxes.filter(x => x.checked).length > MAX_ZUST) { b.checked = false; toast(`Höchstens ${MAX_ZUST} Personen – oder „Alle“.`); }
+  });
   body.querySelector('[data-ok]').onclick = () => {
-    const v = {titel:f('t').value.trim(), einrichtung_id:f('e').value || null, prioritaet:f('p').value, frist:f('f').value || null, zustaendig:f('z').value || null};
+    const v = {titel:f('t').value.trim(), einrichtung_id:f('e').value || null, prioritaet:f('p').value, frist:f('f').value || null, an_alle:alle.checked, zustaendige:boxes.filter(b => b.checked).map(b => b.value)};
     if (!v.titel) return toast('Bitte einen Titel eingeben.');
     if (id) change('aufgaben', id, v); else change('aufgaben', newId(), {...v, art:a.art, erledigt:false}, true);
     closeSheet(); toast('Gespeichert.');
@@ -343,7 +361,7 @@ function exportCsv(){
       who(e.zustand_von), fmtDate(e.zustand_am), fmtDate(e.letzte_kontrolle), e.notiz, String(e.lat).replace('.', ','), String(e.lng).replace('.', ',')])];
   const aufgaben = [['Art','Titel','Einrichtung','Priorität','Frist','Zuständig','Status','Erledigt von','Erledigt am'],
     ...liveAuf().sort(sortAuf).map(a => [a.art === 'mangel' ? 'Mangel' : 'Aufgabe', a.titel, (einr(a.einrichtung_id) || {}).name, PRIO[a.prioritaet],
-      fmtDate(a.frist), who(a.zustaendig), a.erledigt ? 'erledigt' : 'offen', who(a.erledigt_von), fmtDate(a.erledigt_am)])];
+      fmtDate(a.frist), zustText(a), a.erledigt ? 'erledigt' : 'offen', who(a.erledigt_von), fmtDate(a.erledigt_am)])];
   const files = [csvFile(`Einrichtungen_${today()}.csv`, einrichtungen), csvFile(`Aufgaben_${today()}.csv`, aufgaben)];
   if (navigator.canShare && navigator.canShare({files}))
     return navigator.share({files}).catch(e => { if (e.name !== 'AbortError') toast('Export nicht möglich: ' + e.message); });
@@ -390,7 +408,7 @@ $('#tSync').onclick = () => { syncErr = null; sync(); };
 
 function render(){
   drawMap();
-  const n = liveAuf().filter(a => !a.erledigt && a.zustaendig === T.user).length;
+  const n = liveAuf().filter(a => !a.erledigt && meins(a)).length;
   $('#tCount').textContent = n || '';
   if (view === 'alle') showTasks(false); else if (view === 'meine') showTasks(true); else if (view === 'liste') showList();
 }
