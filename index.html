@@ -134,6 +134,8 @@
   .editing .stand{border-style:dashed;box-shadow:0 0 0 4px rgba(201,162,74,.35),0 2px 6px rgba(0,0,0,.6)}
   .lbl{margin-top:3px;white-space:nowrap;font-size:11.5px;background:rgba(0,0,0,.62);color:#f3ecd9;padding:1px 6px;border-radius:5px}
   .lbl:empty{display:none}
+  body.far .stand-ic .lbl{display:none}
+  #toast{white-space:pre-line}
 
   /* Popups */
   .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--fg);border:1px solid var(--line)}
@@ -146,7 +148,7 @@
     border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%}
   .sp select option{background:#283a2b}
   .sp .row{display:flex;align-items:center;gap:8px;justify-content:space-between}
-  .sp .wd{font-size:13px;color:var(--accent)}
+  .sp .wd{font-size:13px;color:var(--accent);min-height:2.8em}
   .sp .ha{font-size:13px;color:var(--muted)}
   .sp .hint{font-size:12px;color:var(--muted)}
   .sp .del{background:none;color:var(--fg);border:1px solid var(--danger);border-radius:10px;padding:9px 13px;cursor:pointer;font:inherit;font-size:14px}
@@ -427,7 +429,7 @@ function hookRevier(l){
   l.on('pm:edit pm:dragend pm:markerdragend pm:vertexremoved', saveRevier);
   l.on('click', e => {   // Popup (Name, löschen) nur im Modus „Bearbeiten“
     if (!editing || placing || map.pm.globalDrawModeEnabled()) return;
-    L.popup({minWidth:220}).setLatLng(e.latlng).setContent(revierPopup(l)).openOn(map);
+    L.popup(popupOpts()).setLatLng(e.latlng).setContent(revierPopup(l)).openOn(map);
   });
 }
 const revierOf = l => state.reviere.find(r => r.id === l._rid);
@@ -509,7 +511,13 @@ function setEditing(on){
   editing = on;
   if (on && !map.pm.globalEditModeEnabled() && revierGroup.getLayers().length) map.pm.enableGlobalEditMode();
   if (!on && map.pm.globalEditModeEnabled()) map.pm.disableGlobalEditMode();
-  markers.forEach(m => on ? m.dragging.enable() : m.dragging.disable());
+  if (on) selected = null; else map.closePopup();
+  markers.forEach((m, id) => {
+    const s = state.stands.find(x => x.id === id);
+    if (on) { m.dragging.enable(); if (s) bindStandPopup(s, m); }
+    else { m.dragging.disable(); m.closePopup(); m.unbindPopup(); }
+  });
+  if (wind) buildStrip();
   document.body.classList.toggle('editing', on);
   $('#bEdit').classList.toggle('on', on);
 }
@@ -544,12 +552,16 @@ $('#bStand').onclick = () => {
   toast('Auf die Karte tippen, um den Sitz zu setzen.');
 };
 map.on('click', e => {
-  if (!placing) return;
+  if (!placing) {
+    if (!editing && selected) { selected = null; if (wind) buildStrip(); }
+    return;
+  }
   stopPlacing();
   const s = {id:newId(), lat:+e.latlng.lat.toFixed(6), lng:+e.latlng.lng.toFixed(6), type:'hochsitz',
     name:`Sitz ${state.stands.length + 1}`, note:''};
   state.stands.push(s); touch('stand', s);
-  addMarker(s).openPopup();
+  const m = addMarker(s);
+  if (editing) m.openPopup(); else toast(`„${s.name}“ gesetzt. Name und Notiz: „Bearbeiten“, dann antippen.`, 4000);
   drawCones(); queueWind(600);
 });
 document.addEventListener('keydown', e => {
@@ -576,10 +588,21 @@ function standIcon(s){
   return L.divIcon({className:'stand-ic', iconSize:[26,26], iconAnchor:[13,13], popupAnchor:[0,-12],
     html:`<div class="stand t-${s.type}">${t.c}</div><div class="lbl">${esc(s.name || '')}</div>`});
 }
+// Fenster zwischen oberen Knöpfen und Windanzeige halten, lange Inhalte scrollen
+function popupOpts(){
+  const top = Math.ceil($('.pills').getBoundingClientRect().bottom) + 8, bottom = $('#panel').offsetHeight + 20;
+  return {minWidth:220, maxHeight:Math.max(140, map.getSize().y - top - bottom - 60),
+    autoPanPaddingTopLeft:[10, top], autoPanPaddingBottomRight:[10, bottom]};
+}
+function bindStandPopup(s, m){ m.unbindPopup(); m.bindPopup(() => standPopup(s, m), popupOpts()); }
 function addMarker(s){
   const m = L.marker([s.lat, s.lng], {icon:standIcon(s), draggable:false, pmIgnore:true, autoPan:true}).addTo(standGroup);
-  if (editing) m.dragging.enable();
-  m.bindPopup(() => standPopup(s, m), {minWidth:220});
+  if (editing) { m.dragging.enable(); bindStandPopup(s, m); }
+  m.on('click', () => {   // außerhalb „Bearbeiten“: nur für die Windanzeige auswählen
+    if (editing || map.pm.globalDrawModeEnabled()) return;
+    selected = s.id; if (wind) buildStrip();
+    toast([s.name || 'Sitz', s.note].filter(Boolean).join('\n'), 4000);
+  });
   m.on('popupopen', () => { selected = s.id; if (wind) buildStrip(); });
   m.on('popupclose', () => { if (selected === s.id) { selected = null; popupWd = null; if (wind) buildStrip(); } });
   m.on('dragend', () => { const p = m.getLatLng(); s.lat = +p.lat.toFixed(6); s.lng = +p.lng.toFixed(6); touch('stand', s); drawCones(); if (wind && selected === s.id) buildStrip(); });
@@ -593,7 +616,7 @@ function standPopup(s, m){
     <label>Typ<select name="t">${Object.entries(TYPES).map(([k,v]) => `<option value="${k}">${v.l}</option>`).join('')}</select></label>
     <label>Notiz<textarea name="o" rows="2" placeholder="z. B. Wechsel von Nordost, gut bei W-Wind"></textarea></label>
     <div class="wd"></div>
-    <div class="row"><span class="hint">Verschieben über „Bearbeiten“</span><button class="del" type="button">Entfernen</button></div>`;
+    <div class="row"><span class="hint">Verschieben: Sitz ziehen</span><button class="del" type="button">Entfernen</button></div>`;
   const n = el.querySelector('[name=n]'), t = el.querySelector('[name=t]'), o = el.querySelector('[name=o]');
   n.value = s.name; t.value = s.type; o.value = s.note;
   const upd = () => { s.name = n.value; s.type = t.value; s.note = o.value; touch('stand', s); m.setIcon(standIcon(s)); };
@@ -1254,7 +1277,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 20;
+const APP_VERSION = 21;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadCtrl = !!navigator.serviceWorker.controller;
