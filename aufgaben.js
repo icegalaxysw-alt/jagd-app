@@ -332,6 +332,24 @@ function showMembers(){
   });
 }
 
+/* ---------- Export (CSV für Excel) ---------- */
+// Werte, die Excel als Formel lesen würde, bekommen ein Hochkomma davor.
+const csvCell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+const csvFile = (name, rows) => new File(['\ufeff' + rows.map(r => r.map(csvCell).join(';')).join('\r\n') + '\r\n'], name, {type:'text/csv'});
+function exportCsv(){
+  const who = id => id ? nameOf(id) : '';
+  const einrichtungen = [['Name','Typ','Zustand','Zustand geändert von','Zustand geändert am','Letzte Kontrolle','Notiz','Breite','Länge'],
+    ...liveEinr().sort((a, b) => a.name.localeCompare(b.name, 'de', {numeric:true})).map(e => [e.name, TYP[e.typ][0], ZUSTAND[e.zustand],
+      who(e.zustand_von), fmtDate(e.zustand_am), fmtDate(e.letzte_kontrolle), e.notiz, String(e.lat).replace('.', ','), String(e.lng).replace('.', ',')])];
+  const aufgaben = [['Art','Titel','Einrichtung','Priorität','Frist','Zuständig','Status','Erledigt von','Erledigt am'],
+    ...liveAuf().sort(sortAuf).map(a => [a.art === 'mangel' ? 'Mangel' : 'Aufgabe', a.titel, (einr(a.einrichtung_id) || {}).name, PRIO[a.prioritaet],
+      fmtDate(a.frist), who(a.zustaendig), a.erledigt ? 'erledigt' : 'offen', who(a.erledigt_von), fmtDate(a.erledigt_am)])];
+  const files = [csvFile(`Einrichtungen_${today()}.csv`, einrichtungen), csvFile(`Aufgaben_${today()}.csv`, aufgaben)];
+  if (navigator.canShare && navigator.canShare({files}))
+    return navigator.share({files}).catch(e => { if (e.name !== 'AbortError') toast('Export nicht möglich: ' + e.message); });
+  for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+}
+
 /* ---------- Umschalten ---------- */
 function setMode(on){
   RW.prepare(); closeSheet(); $('#tMenu').hidden = true; placing = false; moving = null;
@@ -354,6 +372,7 @@ $('#tBar').onclick = e => {
   const menu = $('#tMenu');
   menu.innerHTML = `<button type="button" data-a="back">Ansitzkarte</button>
     ${isAdmin() ? '<button type="button" data-a="members">Mitglieder</button><button type="button" data-a="load">Einrichtungen laden (GeoJSON)</button>' : ''}
+    ${me() ? '<button type="button" data-a="export">Export (CSV)</button>' : ''}
     <button type="button" data-a="night">Nachtmodus</button><p>${esc(me() ? `Angemeldet als ${me().name}${isAdmin() ? ' (Admin)' : ''}` : 'Nicht freigeschaltet')}</p>`;
   menu.hidden = !menu.hidden;
 };
@@ -364,6 +383,7 @@ document.addEventListener('click', e => {
   if (b.dataset.a === 'back') setMode(false);
   if (b.dataset.a === 'members') showMembers();
   if (b.dataset.a === 'load') $('#tFile').click();
+  if (b.dataset.a === 'export') exportCsv();
   if (b.dataset.a === 'night') $('#bNight').click();
 });
 $('#tSync').onclick = () => { syncErr = null; sync(); };
