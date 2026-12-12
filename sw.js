@@ -3,7 +3,7 @@
 const VERSION = 24;             // bei jedem Upload erhöhen (auch APP_VERSION und ?v= in index.html)
 const V = 'rw-v' + VERSION;
 const SHELL = [
-  './', './index.html', './app.css?v=' + VERSION, './basis.js?v=' + VERSION, './app.js?v=' + VERSION, './aufgaben.js?v=' + VERSION, './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
+  './', './index.html', './app.css?v=' + VERSION, './basis.js?v=' + VERSION, './karte.js?v=' + VERSION, './app.js?v=' + VERSION, './aufgaben.js?v=' + VERSION, './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
   'https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css',
