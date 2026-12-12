@@ -106,6 +106,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   body.night #tTop h1,body.night #tBar .tb{background:#000;color:var(--fg);border-color:var(--line)}
   #tSync{margin-top:6px}
   body.tasks #tTop{display:block}
+  body.tasks.far .stand-ic .lbl,body.tasks .leaflet-wind-pane{display:none}
   body.tasks #bar,body.tasks .pills,body.tasks #menu,body.tasks #panel{display:none}
   body.tasks .leaflet-top,body.tasks #toast,body.tasks #install{top:calc(150px + env(safe-area-inset-top))}
   #tMenu{top:calc(100px + env(safe-area-inset-top))}
@@ -173,17 +174,24 @@ function drawMap(){
   for (const e of liveEinr()) {
     const m = L.marker([e.lat, e.lng], {pmIgnore:true, icon:L.divIcon({className:'stand-ic', iconSize:[28,28], iconAnchor:[14,14], popupAnchor:[0,-12],
       html:`<div class="einr z-${e.zustand}">${TYP[e.typ][1]}</div><div class="lbl">${esc(e.name)}</div>`})}).addTo(teamGroup);
-    m.bindPopup(() => einrPopup(e.id), {minWidth:240, maxHeight:380});
+    m.on('click', () => { if (!moving && !placing) showEinr(e.id); });
     markers.set(e.id, m);
   }
 }
 map.on('popupclose', () => setTimeout(drawMap, 0));
+// Namen erst nah heranzoomen, sonst überlappen sie
+const zoomClass = () => document.body.classList.toggle('far', map.getZoom() < 16);
+map.on('zoomend', zoomClass); zoomClass();
 
-function einrPopup(id){
+function showEinr(id){
+  const e = einr(id); if (!e) return;
+  const body = openSheet(e.name, 'einr'), top = body.scrollTop;
+  body.replaceChildren(einrContent(id)); body.scrollTop = top;
+}
+function einrContent(id){
   const e = einr(id), el = document.createElement('div'); el.className = 'sp';
   const open = liveAuf().filter(a => a.einrichtung_id === id && !a.erledigt);
-  const redraw = () => { const m = markers.get(id); if (!m) return; m.getPopup().setContent(einrPopup(id));
-    m.getElement().querySelector('.einr').className = 'einr z-' + einr(id).zustand; };
+  const redraw = () => showEinr(id);
   el.innerHTML = `
     ${isAdmin() ? `<label>Name<input name="n" maxlength="60"></label>
       <label>Typ<select name="t">${Object.entries(TYP).map(([k,v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label>
@@ -197,7 +205,7 @@ function einrPopup(id){
     ${isAdmin() ? '<div class="row"><button type="button" class="del" data-move>Verschieben</button><button type="button" class="del" data-rm>Entfernen</button></div>' : ''}`;
   el.querySelectorAll('[data-z]').forEach(b => b.onclick = ev => { ev.stopPropagation(); change('einrichtungen', id, {zustand:b.dataset.z}); redraw(); });
   el.querySelector('[data-k]').onclick = ev => { ev.stopPropagation(); change('einrichtungen', id, {letzte_kontrolle:today()}); redraw(); };
-  el.querySelectorAll('[data-new]').forEach(b => b.onclick = ev => { ev.stopPropagation(); map.closePopup(); taskForm(null, {art:b.dataset.new, einrichtung_id:id}); });
+  el.querySelectorAll('[data-new]').forEach(b => b.onclick = ev => { ev.stopPropagation(); taskForm(null, {art:b.dataset.new, einrichtung_id:id}); });
   if (isAdmin()) {
     const n = el.querySelector('[name=n]'), t = el.querySelector('[name=t]'), o = el.querySelector('[name=o]');
     n.value = e.name; t.value = e.typ; o.value = e.notiz || '';
@@ -205,12 +213,12 @@ function einrPopup(id){
     t.onchange = () => change('einrichtungen', id, {typ:t.value});
     o.onchange = () => change('einrichtungen', id, {notiz:o.value});
     el.querySelector('[data-move]').onclick = ev => {
-      ev.stopPropagation(); const m = markers.get(id); moving = id; map.closePopup(); m.dragging.enable();
+      ev.stopPropagation(); const m = markers.get(id); moving = id; closeSheet(); m.dragging.enable();
       toast('Symbol an die neue Stelle ziehen.', 4000);
       m.once('dragend', () => { const p = m.getLatLng(); moving = null;
         change('einrichtungen', id, {lat:+p.lat.toFixed(6), lng:+p.lng.toFixed(6)}); });
     };
-    armButton(el.querySelector('[data-rm]'), 'Wirklich entfernen?', () => { change('einrichtungen', id, {deleted:true}); map.closePopup(); });
+    armButton(el.querySelector('[data-rm]'), 'Wirklich entfernen?', () => { change('einrichtungen', id, {deleted:true}); closeSheet(); });
   }
   return el;
 }
@@ -286,7 +294,7 @@ function showList(){
   if (add) add.onclick = () => { closeSheet(); placing = true; toast('Auf die Karte tippen, um die Einrichtung zu setzen.', 4000); };
   body.querySelectorAll('.titem').forEach(row => row.onclick = () => {
     const m = markers.get(row.dataset.id); closeSheet(); if (!m) return;
-    map.setView(m.getLatLng(), Math.max(map.getZoom(), 16), {animate:false}); m.openPopup();
+    map.setView(m.getLatLng(), Math.max(map.getZoom(), 16), {animate:false}); showEinr(row.dataset.id);
   });
 }
 map.on('click', e => {
@@ -295,7 +303,7 @@ map.on('click', e => {
   const id = newId();
   change('einrichtungen', id, {name:`Einrichtung ${liveEinr().length + 1}`, typ:'hochsitz', lat:+e.latlng.lat.toFixed(6), lng:+e.latlng.lng.toFixed(6),
     notiz:'', zustand:'gut'}, true);
-  markers.get(id) && markers.get(id).openPopup();
+  showEinr(id);
 });
 
 // Erstbefüllung aus der GeoJSON-Datei (nur Admin, nur in eine leere Liste)
