@@ -1,0 +1,16 @@
+# Stellt zweimal pro Woche eine harmlose Anfrage, damit das kostenlose Supabase-Projekt nicht pausiert.
+name: Supabase wachhalten
+on:
+  schedule:
+    - cron: '17 5 * * 1,4'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: >
+          curl --fail-with-body -sS --retry 3 -X POST
+          -H "apikey: sb_publishable_RwXmOIfTyLZfIpJ7n0p1ww_wnxkoUwx"
+          -H "Content-Type: application/json" -d '{}'
+          https://cwbxqfkunnedsokdgwli.supabase.co/rest/v1/rpc/ping
