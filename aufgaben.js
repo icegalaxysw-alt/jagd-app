@@ -329,7 +329,7 @@ $('#tFile').onchange = async () => {
 };
 
 /* ---------- Mitglieder (nur Admin, nur mit Netz) ---------- */
-// Konten werden in Supabase angelegt; die Datenbank macht sie automatisch zu Mitgliedern.
+// Konten werden in Supabase angelegt; Zugriff haben sie erst, wenn der Admin sie hier freigibt.
 function showMembers(){
   const body = openSheet('Mitglieder', 'mitglieder');
   const list = [...T.mitglieder].sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -338,7 +338,8 @@ function showMembers(){
     ${self ? '' : `<div class="row"><select aria-label="Rolle"><option value="mitglied">Mitglied</option>
       <option value="admin" ${m.rolle === 'admin' ? 'selected' : ''}>Admin</option></select>
       <button type="button" class="del" data-rm>Zugriff entziehen</button></div>`}</div>`; }).join('')
-    + '<p class="ha">Neue Konten legst du in Supabase an. Sie erscheinen nach dem nächsten Abgleich hier.</p>';
+    + '<div data-wait></div><p class="ha">Neue Konten legst du in Supabase an und gibst sie dann hier frei.</p>';
+  showWaiting(body.querySelector('[data-wait]'));
   body.querySelectorAll('.mitgl').forEach(row => {
     const id = row.dataset.id, inp = row.querySelector('input'), sel = row.querySelector('select'), rm = row.querySelector('[data-rm]');
     inp.onchange = () => { const name = inp.value.trim(); if (name) member(sb.from('mitglieder').update({name})); else showMembers(); };
@@ -351,6 +352,29 @@ function showMembers(){
       if (ok) await sync();
       if (view === 'mitglieder') showMembers();
     }
+  });
+}
+
+// Konten ohne Freigabe (nur mit Netz, die Liste kommt direkt vom Server).
+async function showWaiting(box){
+  if (!navigator.onLine) return;
+  let konten = [];
+  try { const {data, error} = await sb.rpc('wartende_konten'); if (!error) konten = data; } catch(e) {}
+  box.innerHTML = konten.map(k => `<div class="sp mitgl" data-id="${esc(k.user_id)}">
+    <p class="ha">Wartet auf Freigabe: ${esc(k.email)}</p>
+    <label>Name<input maxlength="40" value="${esc(String(k.email).split('@')[0])}"></label>
+    <div class="row"><button type="button" class="del" data-ok>Freigeben</button></div></div>`).join('');
+  box.querySelectorAll('.mitgl').forEach(row => {
+    row.querySelector('[data-ok]').onclick = async ev => {
+      const name = row.querySelector('input').value.trim();
+      if (!name) return toast('Bitte einen Namen eintragen.');
+      ev.target.disabled = true;
+      let ok = false;
+      try { const {error} = await sb.rpc('mitglied_freigeben', {konto:row.dataset.id, anzeigename:name}); ok = !error; } catch(e) {}
+      toast(ok ? 'Freigegeben.' : 'Nicht gespeichert – dafür ist Netz nötig.', 4000);
+      if (ok) await sync();
+      if (view === 'mitglieder') showMembers();
+    };
   });
 }
 
