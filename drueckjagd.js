@@ -573,7 +573,44 @@ function printLabel(m, pts, zeilen, belegt){
   L.marker(m.containerPointToLatLng([best.x, best.y]), {interactive:false, pmIgnore:true, zIndexOffset:500,
     icon:L.divIcon({className:'pl', iconSize:[0,0], html})}).addTo(m);
 }
-function showPrint(){
+// Standpunkte, die sich verdecken würden, auseinanderrücken (Karten-Pixel; ox/oy = echte Lage)
+function entzerren(pts){
+  const p = pts.map(c => ({x:c.x, y:c.y, ox:c.x, oy:c.y, w:24, h:24}));
+  for (let n = 0; n < 400; n++) for (let i = 0; i < p.length; i++) for (let k = i + 1; k < p.length; k++) {
+    const a = p[i], b = p[k], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy);
+    if (l >= 27) continue;
+    const ux = l ? dx / l : 1, uy = l ? dy / l : 0, s = (27 - l) / 2;
+    a.x -= ux * s; a.y -= uy * s; b.x += ux * s; b.y += uy * s;
+  }
+  return p;
+}
+const trifft = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 2;
+// Freien Platz für ein Namensschild: schrittweise weiter vom Punkt weg, die Linie dorthin soll möglichst nichts kreuzen
+function freierPlatz(punkt, w, h, size, punkte, belegt){
+  for (let r = 0; r < 300; r += 6) {
+    let best = null, bestCost = Infinity;
+    for (let a = 0; a < 24; a++) {
+      const cx = Math.cos(a / 12 * Math.PI), cy = Math.sin(a / 12 * Math.PI);
+      const p = {x:punkt.x + cx * (w / 2 + 15 + r), y:punkt.y + cy * (h / 2 + 15 + r), w, h};
+      if (p.x - w / 2 < 2 || p.x + w / 2 > size.x - 2 || p.y - h / 2 < 2 || p.y + h / 2 > size.y - 2 || belegt.some(o => trifft(p, o))) continue;
+      let cost = Math.abs(cy);
+      for (let t = 2; t < 9; t++) {
+        const q = {x:punkt.x + (p.x - punkt.x) * t / 10, y:punkt.y + (p.y - punkt.y) * t / 10, w:0, h:0};
+        cost += 10 * belegt.filter(o => o !== punkt && trifft(q, o)).length;
+      }
+      if (cost < bestCost) { best = p; bestCost = cost; }
+    }
+    if (best && (bestCost < 10 || r > 90)) return best;
+  }
+  return {x:punkt.x, y:punkt.y + 21, w, h};
+}
+function printLinie(m, a, b){
+  const pts = [a, b].map(p => m.containerPointToLatLng([p.x, p.y])), style = {interactive:false, pmIgnore:true};
+  L.polyline(pts, {...style, color:'#fff', weight:3, opacity:1}).addTo(m);
+  L.polyline(pts, {...style, color:'#000', weight:1, opacity:1}).addTo(m);
+}
+// leiter = true: Namen an den Ständen (Jagdleiter); sonst nur Standnummern (Schützen)
+function showPrint(leiter){
   if (!need()) return;
   closeSheet(); if (mode) stopMode();
   const d = data(), besetzt = sortNr(d.staende).filter(s => shooterAt(d, s.id));
@@ -615,28 +652,33 @@ function showPrint(){
   box.querySelector('[data-attr]').textContent = 'OpenStreetMap-Mitwirkende';
   const ready = () => { const b = box.querySelector('[data-go]'); if (!b) return; b.disabled = false; box.querySelector('[data-state]').textContent = 'A4, beidseitig (lange Kante)'; };
   pTiles.on('load', ready); setTimeout(ready, 6000);
-  const belegt = besetzt.map(s => { const c = pMap.latLngToContainerPoint([s.lat, s.lng]); return {x:c.x, y:c.y, w:24, h:24}; });
-  const size = pMap.getSize();
-  for (const s of besetzt) {
-    const c = pMap.latLngToContainerPoint([s.lat, s.lng]), {w, h, html} = schild(umbruch(`${s.nr} ${shooterAt(d, s.id).name}`));
-    let best, bestCost = Infinity;
-    for (const [dx, dy] of [[w / 2 + 14, 0], [-w / 2 - 14, 0], [0, 21], [0, -21], [w / 2 + 8, 17], [w / 2 + 8, -17], [-w / 2 - 8, 17], [-w / 2 - 8, -17]]) {
-      const x = c.x + dx, y = c.y + dy, out = x - w / 2 < 0 || x + w / 2 > size.x || y - h / 2 < 0 || y + h / 2 > size.y;
-      const cost = (out ? 100 : 0) + belegt.filter(b => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < (b.h + h) / 2).length;
-      if (cost < bestCost) { best = {x, y, w, h}; bestCost = cost; }
-      if (!cost) break;
-    }
-    belegt.push(best);
-    L.marker(pMap.containerPointToLatLng([best.x, best.y]), {interactive:false, pmIgnore:true, zIndexOffset:900,
-      icon:L.divIcon({className:'pl pn', iconSize:[0,0], html})}).addTo(pMap);
+  const punkte = entzerren(besetzt.map(s => pMap.latLngToContainerPoint([s.lat, s.lng])));
+  const belegt = punkte.slice(), size = pMap.getSize();
+  punkte.forEach(p => {
+    if (Math.hypot(p.x - p.ox, p.y - p.oy) <= 3) return;
+    printLinie(pMap, {x:p.ox, y:p.oy}, p);
+    L.circleMarker(pMap.containerPointToLatLng([p.ox, p.oy]), {interactive:false, pmIgnore:true, radius:2.5, stroke:false, fillColor:'#000', fillOpacity:1}).addTo(pMap);
+  });
+  if (leiter) {
+    // die dichtesten Stände zuerst, solange um sie noch Platz ist
+    const dichte = p => punkte.filter(o => Math.hypot(o.x - p.x, o.y - p.y) < 60).length;
+    besetzt.map((s, i) => ({s, p:punkte[i]})).sort((a, b) => dichte(b.p) - dichte(a.p)).forEach(({s, p}) => {
+      const {html} = schild(umbruch(`${s.nr} ${shooterAt(d, s.id).name}`));
+      const marker = L.marker(pMap.containerPointToLatLng([p.x, p.y]), {interactive:false, pmIgnore:true, zIndexOffset:900,
+        icon:L.divIcon({className:'pl pn', iconSize:[0,0], html})}).addTo(pMap);
+      const span = marker.getElement().firstChild, platz = freierPlatz(p, span.offsetWidth, span.offsetHeight, size, punkte, belegt);
+      belegt.push(platz);
+      marker.setLatLng(pMap.containerPointToLatLng([platz.x, platz.y]));
+      printLinie(pMap, p, platz);
+    });
   }
   d.treiben.forEach((t, i) => t.pfeile.forEach(p => {
     const r = rotte(d, p.rotte);
     printArrow(pMap, p.pts, STRICHE[i % STRICHE.length], (r && r.farbe) || '#ff9f1c');
     printLabel(pMap, p.pts, [...(d.treiben.length > 1 || !r ? [t.name] : []), ...(r ? umbruch(r.name) : [])], belegt);
   }));
-  for (const s of besetzt) L.marker([s.lat, s.lng], {interactive:false, pmIgnore:true, zIndexOffset:1000,
-    icon:L.divIcon({className:'pst-ic', iconSize:[24,24], iconAnchor:[12,12], html:`<div>${s.nr}</div>`})}).addTo(pMap);
+  besetzt.forEach((s, i) => L.marker(pMap.containerPointToLatLng([punkte[i].x, punkte[i].y]), {interactive:false, pmIgnore:true, zIndexOffset:1000,
+    icon:L.divIcon({className:'pst-ic', iconSize:[24,24], iconAnchor:[12,12], html:`<div>${s.nr}</div>`})}).addTo(pMap));
 }
 document.head.insertAdjacentHTML('beforeend', `<style>
   #jPrint{position:fixed;inset:0;z-index:2500;overflow:auto;background:#555;padding:calc(8px + env(safe-area-inset-top)) 0 24px}
@@ -710,7 +752,8 @@ $('#jBar').onclick = e => {
   menu.innerHTML = `<button type="button" data-a="back">Ansitzkarte</button>
     <button type="button" data-a="load">Stände laden (GeoJSON)</button>
     <button type="button" data-a="pruef">Kontrolle (Abhaken)</button>
-    <button type="button" data-a="print">Drucken / PDF</button>
+    <button type="button" data-a="print">Ausdruck Jagdleiter</button>
+    <button type="button" data-a="printS">Ausdruck Schützen</button>
     <button type="button" data-a="night">Nachtmodus</button>`;
   menu.hidden = !menu.hidden;
 };
@@ -721,7 +764,8 @@ document.addEventListener('click', e => {
   if (b.dataset.a === 'back') setMode(false);
   if (b.dataset.a === 'load') $('#jFile').click();
   if (b.dataset.a === 'pruef') showKontrolle();
-  if (b.dataset.a === 'print') showPrint();
+  if (b.dataset.a === 'print') showPrint(true);
+  if (b.dataset.a === 'printS') showPrint(false);
   if (b.dataset.a === 'night') $('#bNight').click();
 });
 $('#jSync').onclick = () => { syncErr = null; sync(); };
