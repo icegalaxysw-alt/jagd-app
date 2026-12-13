@@ -180,7 +180,7 @@ function drawMap(){
 }
 map.on('popupclose', () => setTimeout(drawMap, 0));
 // Namen erst nah heranzoomen, sonst überlappen sie
-const zoomClass = () => document.body.classList.toggle('far', map.getZoom() < 16);
+const zoomClass = () => document.body.classList.toggle('far', map.getZoom() < 15);
 map.on('zoomend', zoomClass); zoomClass();
 
 function showEinr(id){
