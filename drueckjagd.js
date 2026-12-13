@@ -24,7 +24,7 @@ const data = () => jagd() && renumber(jagd().data);
 const treiben = () => { const d = data(); return d && (d.treiben.find(t => t.id === J.treiben) || d.treiben[0]); };
 const fmtDate = s => s ? new Date(s).toLocaleDateString('de-DE') : 'ohne Datum';
 const jTitle = d => [d.titel || 'Drückjagd', fmtDate(d.datum)].join(' · ');
-const blank = () => ({titel:'', datum:'', treffen:'', beginn:'', ende:'', treffpunkt:'', tp:null, leiter:'', notfall:'', freigaben:'', notiz:'',
+const blank = () => ({titel:'', datum:'', treffen:'', beginn:'', ende:'', treffpunkt:'', tp:null, leiter:'', notfall:'', schuessel:'', schuesselzeit:'', freigaben:'', notiz:'',
   staende:[], schuetzen:[], rotten:[], treiber:[], treiben:[]});
 const standName = s => `Nr.${s.nr}${s.name ? ` ${s.name}` : ''}`;
 const sortNr = list => list.slice().sort((a, b) => a.nr - b.nr);
@@ -248,6 +248,7 @@ function showJagd(){
       <div class="jrow">${feld('treffen', 'Treffen', 'time')}${feld('beginn', 'Beginn', 'time')}${feld('ende', 'Ende', 'time')}</div>
       ${feld('treffpunkt', 'Treffpunkt')}
       <div class="row"><span class="ha">${d.tp ? '★ auf der Karte gesetzt' : 'Nicht auf der Karte'}</span><button type="button" class="del" data-tp>Auf Karte setzen</button></div>
+      <div class="jrow">${feld('schuessel', 'Schüsseltreiben (Ort)')}${feld('schuesselzeit', 'Uhrzeit', 'time')}</div>
       ${feld('leiter', 'Jagdleiter')}${feld('notfall', 'Notfallnummer', 'tel')}
       <label>Freigaben<textarea data-f="freigaben" rows="3"></textarea></label>
       <label>Notiz<textarea data-f="notiz" rows="2"></textarea></label>
@@ -260,6 +261,7 @@ function showJagd(){
     const people = el.querySelector('[data-people]').checked, c = JSON.parse(JSON.stringify(data()));
     Object.assign(c, {datum:'', titel:`${c.titel || 'Drückjagd'} (Kopie)`});
     if (!people) { c.schuetzen = []; c.treiber = []; c.rotten.forEach(r => r.fuehrer = null); }
+    c.schuetzen.forEach(p => [...PRUEF.map(x => x[0]), 'lotto', 'lottonr', 'kosten', 'betrag'].forEach(k => delete p[k])); // Haken gelten nur für diesen Jagdtag
     newJagd(c); toast('Kopiert. Bitte Datum eintragen.');
   });
   on(el, '[data-tp]', 'click', () => startMode({type:'tp'}));
@@ -429,11 +431,221 @@ function showTreiben(){
   armButton(el.querySelector('[data-rmt]'), 'Wirklich löschen?', () => { J.treiben = null; mutate(d => d.treiben = d.treiben.filter(x => x.id !== t.id)); });
 }
 
+/* ---------- Drucken / PDF (ein A4-Blatt, Vorder- und Rückseite) ---------- */
+// Wörtlich aus dem Jagdheft – nicht umformulieren
+const REGELN_TITEL = 'Hauptregeln für das Verhalten der Jäger auf Treibjagden und sonstigen Gesellschaftsjagden';
+const REGELN = [
+  'Das Gewehr ist außerhalb eines Treibens stets mit der Mündung nach oben zu tragen.',
+  'Das Gewehr darf nur während der tatsächlichen Jagdausübung (des Treibens, der Suche usw.) geladen sein, ist aber nach Beendigung der Jagdausübung sofort zu entladen. Ist das Entladen nicht möglich, so ist dies dem Jagdleiter alsbald mitzuteilen.',
+  'Der Jäger hat seinen Stand den beiden Nachbarn genau zu bezeichnen und darf ihn ohne vorherige Benachrichtigung nicht ändern.',
+  'Der Stand darf vor Beendigung des Treibens nicht verlassen werden, wenn nicht der Jagdleiter etwas anderes bestimmt.',
+  'Wenn sich Jäger oder Treiber in Gefahr bringender Nähe befinden, darf in Richtung dieser Personen weder geschossen noch angeschlagen werden; das Durchziehen durch die Schützen- oder Treiberlinie mit angeschlagenem Gewehr ist verboten.',
+  'Das Schießen mit der Kugel in das Treiben hinein ist nur mit ausdrücklicher Genehmigung des Jagdleiters erlaubt.',
+  'Bei Kesseltreiben darf auf das Signal „Treiber rein“ nicht mehr in den Kessel geschossen werden.',
+  'Nach Beendigung des Treibens und nach Versammlung der Jäger oder Treiber darf nicht mehr geschossen werden.',
+  'Niemand darf einen Schuss abgeben, bevor er das betreffende Stück Wild genau angesprochen (erkannt) hat.',
+  'In allen besonderen Gefahrenfällen, z. B. vor dem Überschreiten von Geländehindernissen (Gräben, Zäunen), vor Besteigen oder Verlassen eines Hochsitzes sowie vor Rückkehr zum Versammlungsplatz oder zu den Wagen usw. ist das Gewehr zu entladen.'
+];
+const REGELN_SCHLUSS = 'Im Übrigen wird auf die Unfallverhütungsvorschrift „Jagd“ der Landwirtschaftlichen Berufsgenossenschaften in der jeweils aktuellen Fassung hingewiesen.';
+// Nicht Teil der 10 Regeln
+const WARNKLEIDUNG = 'Warnkleidung: Schützen, Treiber und Hunde tragen großflächige Oberbekleidung in Signalfarbe, zum Beispiel Warnwesten. Ein bloßes Signalhutband oder eine kleine Armbinde reicht dafür nicht aus.';
+const STRICHE = ['', '14 8', '3 7', '18 6 3 6'];
+
+/* ---------- Kontrolle am Jagdtag (Abhaken) ---------- */
+const PRUEF = [['jagdschein', 'Jagdschein'], ['nachweis', 'Schießnachweis'], ['belehrt', 'Belehrung']];
+const offenBei = p => PRUEF.some(([k]) => !p[k]) || !p.kosten;
+const nachStand = d => {
+  const nr = p => (d.staende.find(s => s.id === p.stand) || {}).nr || 999;
+  return d.schuetzen.map(p => ({p, nr:nr(p)})).sort((a, b) => a.nr - b.nr || a.p.name.localeCompare(b.p.name));
+};
+function showKontrolle(){
+  if (!need()) return;
+  const d = data(), offen = d.schuetzen.filter(offenBei).length;
+  const el = sheet('Kontrolle', showKontrolle, `
+    <div class="${offen ? 'jbad' : 'hint'}">${d.schuetzen.length ? offen ? `Bei ${offen} von ${d.schuetzen.length} Schützen fehlt noch etwas` : 'Alle Schützen vollständig' : 'Noch keine Schützen.'}</div>
+    ${nachStand(d).map(({p, nr}) => `<div class="mitgl sp" data-id="${p.id}"><b>${nr < 999 ? `Nr.${nr} ` : ''}${esc(p.name)}</b>
+      <div class="jrow jpruef">${PRUEF.map(([k, t]) => `<label class="jchk"><input type="checkbox" data-k="${k}"${p[k] ? ' checked' : ''}> ${t}</label>`).join('')}</div>
+      <div class="jrow jpruef"><label class="jchk"><input type="checkbox" data-k="lotto"${p.lotto ? ' checked' : ''}> Kreaturenlotto</label><input class="grow" data-t="lottonr" placeholder="Nummer" maxlength="20" value="${esc(p.lottonr || '')}"></div>
+      <div class="jrow jpruef"><label class="jchk"><input type="checkbox" data-k="kosten"${p.kosten ? ' checked' : ''}> Jagdbetriebskosten</label><input class="grow" data-t="betrag" placeholder="Betrag in €" inputmode="decimal" maxlength="20" value="${esc(p.betrag || '')}"></div></div>`).join('')}
+    <div class="seg"><button type="button" data-liste>Liste drucken</button></div>`);
+  onVal(el, '[data-k]', x => mutate(d => d.schuetzen.find(p => p.id === x.closest('[data-id]').dataset.id)[x.dataset.k] = x.checked));
+  onVal(el, '[data-t]', x => mutate(d => d.schuetzen.find(p => p.id === x.closest('[data-id]').dataset.id)[x.dataset.t] = x.value.trim(), false));
+  on(el, '[data-liste]', 'click', showListe);
+}
+function showListe(){
+  const d = data(); closeSheet();
+  const box = openPrint(`<section class="jseite liste">
+    <h1>Kontrolle – ${esc(d.titel || 'Drückjagd')} – ${esc(fmtDate(d.datum))}</h1>
+    <table><thead><tr><th>Stand</th><th>Schütze</th><th>Jagd&shy;schein</th><th>Schieß&shy;nachweis</th><th>Beleh&shy;rung</th><th class="pz">Kreaturen&shy;lotto Nr.</th><th class="pz">Betriebs&shy;kosten €</th><th class="pu">Unterschrift</th></tr></thead>
+    <tbody>${nachStand(d).map(({p, nr}) => `<tr><td>${nr < 999 ? nr : '–'}</td><td>${esc(p.name)}</td>${PRUEF.map(([k]) => `<td class="pk">${p[k] ? '☒' : '☐'}</td>`).join('')}<td class="pz"><span class="pb">${p.lotto ? '☒' : '☐'}</span> ${esc(p.lottonr || '')}</td><td class="pz"><span class="pb">${p.kosten ? '☒' : '☐'}</span> ${esc(p.betrag || '')}</td><td></td></tr>`).join('')}
+    ${'<tr><td></td><td></td><td class="pk">☐</td><td class="pk">☐</td><td class="pk">☐</td><td class="pz"><span class="pb">☐</span></td><td class="pz"><span class="pb">☐</span></td><td></td></tr>'.repeat(3)}</tbody></table>
+    <p class="psig">Jagdleiter: ${esc(d.leiter || '')} ______________________</p>
+  </section>`, 'A4');
+  box.querySelector('[data-go]').disabled = false;
+}
+// Druckvorschau öffnen (Teilnehmerblatt und Kontrollliste)
+function openPrint(seiten, hinweis){
+  const box = $('#jPrint');
+  box.innerHTML = `<div class="pbar"><button type="button" data-close>Zurück</button><span data-state>${hinweis}</span><button type="button" data-go disabled>Drucken / PDF</button></div>${seiten}`;
+  box.style.setProperty('--pz', Math.min(1, (innerWidth - 24) / 794)); // schmale Bildschirme: ganze Seite zeigen
+  box.hidden = false; box.scrollTop = 0; document.body.classList.add('printing');
+  box.querySelector('[data-close]').onclick = closePrint;
+  box.querySelector('[data-go]').onclick = () => window.print();
+  return box;
+}
+
+let pMap = null, pTiles = null;
+function closePrint(){
+  if (pMap) { pMap.remove(); pMap = pTiles = null; }
+  $('#jPrint').hidden = true; document.body.classList.remove('printing');
+}
+function printArrow(m, pts, dash, color){
+  const style = {interactive:false, pmIgnore:true};
+  L.polyline(pts, {...style, color:'#000', weight:7, opacity:1, dashArray:dash, lineCap:'butt'}).addTo(m);
+  L.polyline(pts, {...style, color, weight:4, opacity:1, dashArray:dash, lineCap:'butt'}).addTo(m);
+  const a = m.project(pts[pts.length - 2], 18), b = m.project(pts[pts.length - 1], 18);
+  const deg = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+  L.marker(pts[pts.length - 1], {...style, icon:L.divIcon({className:'ph', iconSize:[24,24], iconAnchor:[12,12],
+    html:`<svg viewBox="0 0 28 28" style="transform:rotate(${deg}deg)"><path d="M26 14L4 3l6 11-6 11z" fill="${color}" stroke="#000" stroke-width="2"/></svg>`})}).addTo(m);
+}
+// Lange Kartenschilder umbrechen und ihre Größe schätzen
+const umbruch = (text, max = 14) => String(text).split(/\s+/).filter(Boolean).reduce((z, w) => {
+  if (z.length && `${z[z.length - 1]} ${w}`.length <= max) z[z.length - 1] += ` ${w}`; else z.push(w);
+  return z;
+}, []);
+const schild = zeilen => ({w:Math.max(...zeilen.map(z => z.length)) * 5.2 + 8, h:zeilen.length * 11 + 3, html:`<span>${zeilen.map(esc).join('<br>')}</span>`});
+// Beschriftung am Anfang des Pfeils: in der Karte, möglichst ohne Stände oder andere Schilder zu verdecken
+function printLabel(m, pts, zeilen, belegt){
+  const c = m.latLngToContainerPoint(pts[0]), size = m.getSize(), {w, h, html} = schild(zeilen);
+  let best, bestCost = Infinity;
+  for (const [dx, dy] of [[0, 0], [0, -20], [0, 20], [w / 2, 0], [-w / 2, 0], [w / 2, -20], [-w / 2, -20], [w / 2, 20], [-w / 2, 20], [0, -40], [0, 40]]) {
+    const x = Math.max(w / 2 + 3, Math.min(size.x - w / 2 - 3, c.x + dx)), y = Math.max(h, Math.min(size.y - h, c.y + dy));
+    const cost = belegt.filter(b => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < (b.h + h) / 2).length;
+    if (cost < bestCost) { best = {x, y, w, h}; bestCost = cost; }
+    if (!cost) break;
+  }
+  belegt.push(best);
+  L.marker(m.containerPointToLatLng([best.x, best.y]), {interactive:false, pmIgnore:true, zIndexOffset:500,
+    icon:L.divIcon({className:'pl', iconSize:[0,0], html})}).addTo(m);
+}
+function showPrint(){
+  if (!need()) return;
+  closeSheet(); if (mode) stopMode();
+  const d = data(), besetzt = sortNr(d.staende).filter(s => shooterAt(d, s.id));
+  const name = id => (d.treiber.find(t => t.id === id) || {}).name;
+  const zeit = [['Treffen', d.treffen], ['Beginn', d.beginn], ['Ende', d.ende]].filter(x => x[1]).map(x => `${x[0]} ${x[1]} Uhr`).join(' · ');
+  const feld = (k, v) => `<div><b>${k}:</b> ${esc(v || '–')}</div>`;
+  const rotten = d.rotten.map(r => {
+    const m = members(d, r.id), andere = m.filter(t => t.id !== r.fuehrer);
+    const hund = t => t.name + (t.hund ? ' (Hund)' : '');
+    const f = m.find(t => t.id === r.fuehrer);
+    return `<div><b>${esc(r.name)}</b> – Führer: ${f ? esc(hund(f)) : '–'}${andere.length ? ` · Treiber: ${esc(andere.map(hund).join(', '))}` : ''} · Hunde: ${m.filter(t => t.hund).length}</div>`;
+  }).join('');
+  const treib = d.treiben.map((t, i) => `${esc(t.name)}${t.start || t.ende ? ` ${esc(t.start || '')}–${esc(t.ende || '')}` : ''}`).join(' · ');
+  const box = openPrint(`
+    <section class="jseite front">
+      <h1>${esc(d.titel || 'Drückjagd')} – ${esc(fmtDate(d.datum))}</h1>
+      <div class="pkopf">${feld('Zeiten', zeit)}${feld('Treffpunkt', d.treffpunkt)}${feld('Jagdleiter', d.leiter)}${feld('Notfallnummer', d.notfall)}${d.schuessel || d.schuesselzeit ? feld('Schüsseltreiben', [d.schuesselzeit && `${d.schuesselzeit} Uhr`, d.schuessel].filter(Boolean).join(', ')) : ''}</div>
+      <div id="pKarte"></div>
+      <div class="pq">${treib ? `Treiben: ${treib}` : ''}<span>Karte: © <span data-attr></span></span></div>
+    </section>
+    <section class="jseite back">
+      <h2>Schützen</h2>
+      <div class="pst">${besetzt.map(s => `<div>${esc(standName(s))} → <b>${esc(shooterAt(d, s.id).name)}</b></div>`).join('') || '<div>Keine besetzten Stände.</div>'}</div>
+      ${rotten ? `<h2>Rotten</h2>${rotten}` : ''}
+      ${d.freigaben ? `<h2>Freigaben</h2><div class="pfrei">${esc(d.freigaben)}</div>` : ''}
+      <p class="pwarn">${esc(WARNKLEIDUNG)}</p>
+      <h2>${esc(REGELN_TITEL)}</h2>
+      <ol>${REGELN.map(r => `<li>${esc(r)}</li>`).join('')}</ol>
+      <p>${esc(REGELN_SCHLUSS)}</p>
+    </section>`, 'Karte lädt…');
+
+  // Karte mit fester Größe, damit Vorschau und Ausdruck gleich aussehen
+  pMap = L.map('pKarte', {zoomControl:false, attributionControl:false, zoomSnap:.25, dragging:false, touchZoom:false,
+    scrollWheelZoom:false, doubleClickZoom:false, boxZoom:false, keyboard:false, fadeAnimation:false, zoomAnimation:false});
+  const osm = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const pts = besetzt.map(s => [s.lat, s.lng]).concat(...d.treiben.map(t => [].concat(...t.pfeile.map(p => p.pts))));
+  if (pts.length) pMap.fitBounds(pts, {padding:[75, 30], maxZoom:17}); else pMap.setView(map.getCenter(), map.getZoom());
+  pTiles = L.tileLayer(osm, {maxZoom:19}).addTo(pMap);
+  box.querySelector('[data-attr]').textContent = 'OpenStreetMap-Mitwirkende';
+  const ready = () => { const b = box.querySelector('[data-go]'); if (!b) return; b.disabled = false; box.querySelector('[data-state]').textContent = 'A4, beidseitig (lange Kante)'; };
+  pTiles.on('load', ready); setTimeout(ready, 6000);
+  const belegt = besetzt.map(s => { const c = pMap.latLngToContainerPoint([s.lat, s.lng]); return {x:c.x, y:c.y, w:24, h:24}; });
+  const size = pMap.getSize();
+  for (const s of besetzt) {
+    const c = pMap.latLngToContainerPoint([s.lat, s.lng]), {w, h, html} = schild(umbruch(`${s.nr} ${shooterAt(d, s.id).name}`));
+    let best, bestCost = Infinity;
+    for (const [dx, dy] of [[w / 2 + 14, 0], [-w / 2 - 14, 0], [0, 21], [0, -21], [w / 2 + 8, 17], [w / 2 + 8, -17], [-w / 2 - 8, 17], [-w / 2 - 8, -17]]) {
+      const x = c.x + dx, y = c.y + dy, out = x - w / 2 < 0 || x + w / 2 > size.x || y - h / 2 < 0 || y + h / 2 > size.y;
+      const cost = (out ? 100 : 0) + belegt.filter(b => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < (b.h + h) / 2).length;
+      if (cost < bestCost) { best = {x, y, w, h}; bestCost = cost; }
+      if (!cost) break;
+    }
+    belegt.push(best);
+    L.marker(pMap.containerPointToLatLng([best.x, best.y]), {interactive:false, pmIgnore:true, zIndexOffset:900,
+      icon:L.divIcon({className:'pl pn', iconSize:[0,0], html})}).addTo(pMap);
+  }
+  d.treiben.forEach((t, i) => t.pfeile.forEach(p => {
+    const r = rotte(d, p.rotte);
+    printArrow(pMap, p.pts, STRICHE[i % STRICHE.length], (r && r.farbe) || '#ff9f1c');
+    printLabel(pMap, p.pts, [...(d.treiben.length > 1 || !r ? [t.name] : []), ...(r ? umbruch(r.name) : [])], belegt);
+  }));
+  for (const s of besetzt) L.marker([s.lat, s.lng], {interactive:false, pmIgnore:true, zIndexOffset:1000,
+    icon:L.divIcon({className:'pst-ic', iconSize:[24,24], iconAnchor:[12,12], html:`<div>${s.nr}</div>`})}).addTo(pMap);
+}
+document.head.insertAdjacentHTML('beforeend', `<style>
+  #jPrint{position:fixed;inset:0;z-index:2500;overflow:auto;background:#555;padding:calc(8px + env(safe-area-inset-top)) 0 24px}
+  #jPrint[hidden]{display:none}
+  #jPrint .pbar{display:flex;gap:10px;align-items:center;justify-content:space-between;width:190mm;max-width:100%;margin:0 auto 8px;padding:0 8px;box-sizing:border-box;color:#fff}
+  #jPrint .pbar button{min-height:44px;padding:0 14px;border-radius:10px;border:0;background:#fff;color:#000;font-weight:700;cursor:pointer}
+  #jPrint .pbar button:disabled{opacity:.5}
+  .jseite{width:190mm;height:265mm;box-sizing:content-box;padding:8mm 10mm;margin:0 auto 12px;background:#fff;color:#000;overflow:hidden;
+    font:9pt/1.3 Arial,Helvetica,sans-serif;text-align:left}
+  .jseite.liste{height:auto;min-height:265mm;overflow:visible}
+  .liste table{width:100%;border-collapse:collapse;font-size:9pt}
+  .liste .pz{width:22mm;white-space:nowrap}
+  .liste .pb{font-size:14pt}
+  .liste td:nth-child(2){min-width:36mm}
+  .liste th,.liste td{border:1px solid #000;padding:0 1.5mm;height:6.5mm;text-align:left}
+  .liste tr{break-inside:avoid}
+  .liste .pk{text-align:center;font-size:14pt}
+  .liste .pu{width:30mm}
+  .liste .psig{margin-top:8mm;font-size:10pt}
+  #jSheet .jpruef{flex-wrap:wrap;column-gap:16px}
+  .jseite h1{margin:0 0 2mm;font:700 18pt/1.15 Arial,Helvetica,sans-serif}
+  .jseite h2{margin:3mm 0 1mm;font:700 10pt/1.25 Arial,Helvetica,sans-serif}
+  .jseite p{margin:1.5mm 0}
+  .jseite.front{display:flex;flex-direction:column}
+  .pkopf{font-size:11pt;line-height:1.4}
+  #pKarte{flex:1;margin-top:3mm;border:1px solid #000;background:#fff}
+  .pq{display:flex;justify-content:space-between;gap:4mm;margin-top:1mm;font-size:8pt}
+  .pq>span{margin-left:auto}
+  .pst{display:grid;grid-template-columns:repeat(3,1fr);gap:0 4mm}
+  .pfrei{white-space:pre-wrap}
+  .pwarn{border:2px solid #e65c00;background:#ffe0b2;padding:1.5mm 2mm;font-weight:700;margin-top:3mm!important}
+  .jseite ol{margin:0;padding-left:6mm}
+  .pst-ic div{width:24px;height:24px;box-sizing:border-box;border-radius:50%;background:#2e7d46;border:2.5px solid #fff;box-shadow:0 0 0 1px #000;color:#fff;font:700 12px/19px Arial,sans-serif;text-align:center}
+  .ph svg{width:24px;height:24px;display:block}
+  .pl span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;background:#fff;color:#000;border:1px solid #000;border-radius:3px;padding:0 3px;text-align:center;font:700 9px/11px Arial,sans-serif}
+  @media screen{.jseite{zoom:var(--pz,1)}}
+  @media print{
+    @page{size:A4 portrait;margin:10mm}
+    html,body{height:auto!important;overflow:visible!important;background:#fff!important;margin:0!important}
+    body.printing>*:not(#jPrint){display:none!important}
+    #jPrint{position:static;overflow:visible;background:none;padding:0}
+    #jPrint .pbar{display:none}
+    .jseite{margin:0 auto;padding:0;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .jseite.front{break-after:page}
+    .jseite.liste{break-inside:auto;min-height:0}
+  }
+</style>`);
+document.body.insertAdjacentHTML('beforeend', '<div id="jPrint" hidden></div>');
+
 /* ---------- Modus und Menü ---------- */
 function fit(){ if (group.getLayers().length) map.fitBounds(group.getBounds(), {padding:[40, 40], maxZoom:17}); }
 function setMode(onOff){
   RW.prepare(); closeSheet(); if (mode) stopMode(); $('#jMenu').hidden = true; moving = null;
-  active = onOff;
+  active = onOff; if (!onOff) closePrint();
   document.body.classList.toggle('hunt', onOff);
   for (const l of RW.ownLayers) { if (onOff) map.removeLayer(l); else l.addTo(map); }
   if (onOff) {
@@ -452,6 +664,8 @@ $('#jBar').onclick = e => {
   const menu = $('#jMenu');
   menu.innerHTML = `<button type="button" data-a="back">Ansitzkarte</button>
     <button type="button" data-a="load">Stände laden (GeoJSON)</button>
+    <button type="button" data-a="pruef">Kontrolle (Abhaken)</button>
+    <button type="button" data-a="print">Drucken / PDF</button>
     <button type="button" data-a="night">Nachtmodus</button>`;
   menu.hidden = !menu.hidden;
 };
@@ -461,6 +675,8 @@ document.addEventListener('click', e => {
   if (!b) return;
   if (b.dataset.a === 'back') setMode(false);
   if (b.dataset.a === 'load') $('#jFile').click();
+  if (b.dataset.a === 'pruef') showKontrolle();
+  if (b.dataset.a === 'print') showPrint();
   if (b.dataset.a === 'night') $('#bNight').click();
 });
 $('#jSync').onclick = () => { syncErr = null; sync(); };
