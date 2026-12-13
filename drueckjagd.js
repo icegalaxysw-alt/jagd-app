@@ -18,13 +18,15 @@ const save = () => { try { localStorage.setItem(LS, JSON.stringify(J)); } catch(
 
 const liveJagden = () => J.jagden.filter(j => !j.deleted).sort((a, b) => (b.data.datum || '9').localeCompare(a.data.datum || '9'));
 const jagd = () => J.jagden.find(j => j.id === J.cur && !j.deleted);
-const data = () => jagd() && jagd().data;
+// Standnummern folgen immer der Lage: von Norden nach Süden (bei gleicher Höhe von West nach Ost)
+const renumber = d => { d.staende.slice().sort((a, b) => b.lat - a.lat || a.lng - b.lng).forEach((s, i) => s.nr = i + 1); return d; };
+const data = () => jagd() && renumber(jagd().data);
 const treiben = () => { const d = data(); return d && (d.treiben.find(t => t.id === J.treiben) || d.treiben[0]); };
 const fmtDate = s => s ? new Date(s).toLocaleDateString('de-DE') : 'ohne Datum';
 const jTitle = d => [d.titel || 'Drückjagd', fmtDate(d.datum)].join(' · ');
 const blank = () => ({titel:'', datum:'', treffen:'', beginn:'', ende:'', treffpunkt:'', tp:null, leiter:'', notfall:'', freigaben:'', notiz:'',
   staende:[], schuetzen:[], rotten:[], treiber:[], treiben:[]});
-const standName = s => `Stand ${s.nr}${s.name ? ` (${s.name})` : ''}`;
+const standName = s => `Nr.${s.nr}${s.name ? ` ${s.name}` : ''}`;
 const sortNr = list => list.slice().sort((a, b) => a.nr - b.nr);
 const nextNr = d => d.staende.reduce((n, s) => Math.max(n, s.nr), 0) + 1;
 const shooterAt = (d, standId) => d.schuetzen.find(p => p.stand === standId);
@@ -35,7 +37,7 @@ function touched(j){ j.updated_at = new Date().toISOString(); j.dirty = true; sa
 // Änderung an der aktuellen Jagd; redraw=false lässt das Formular stehen (Tabulator/Tippen)
 function mutate(fn, redraw = true){
   const j = jagd(); if (!j) return;
-  fn(j.data); touched(j); drawMap(); title();
+  fn(j.data); renumber(j.data); touched(j); drawMap(); title();
   if (redraw) refresh();
 }
 function newJagd(d){
@@ -180,7 +182,7 @@ function drawMap(){
   for (const s of d.staende) {
     const p = shooterAt(d, s.id);
     const m = L.marker([s.lat, s.lng], {pmIgnore:true, icon:L.divIcon({className:'stand-ic', iconSize:[30,30], iconAnchor:[15,15],
-      html:`<div class="jst${p ? '' : ' free'}">${s.nr}</div><div class="lbl">${esc(p ? p.name : '')}</div>`})}).addTo(group);
+      html:`<div class="jst${p ? '' : ' free'}">${s.nr}</div><div class="lbl">${esc(standName(s) + (p ? ` · ${p.name}` : ''))}</div>`})}).addTo(group);
     m.on('click', () => { if (mode) map.fire('click', {latlng:m.getLatLng()}); else if (!moving) showStand(s.id); });
     markers.set(s.id, m);
   }
@@ -201,7 +203,7 @@ function drawBar(){
   const [text, btns] = bar.children;
   const pfeil = mode.type === 'pfeil';
   text.textContent = pfeil ? `Pfeil für ${(rotte(data(), mode.rotte) || {}).name}: Punkte in Laufrichtung antippen (${mode.pts.length}).`
-    : mode.type === 'tp' ? 'Treffpunkt auf der Karte antippen.' : `Stand ${nextNr(data())} antippen.`;
+    : mode.type === 'tp' ? 'Treffpunkt auf der Karte antippen.' : 'Neuen Stand antippen.';
   btns.innerHTML = pfeil ? '<button type="button" data-a="stop">Abbrechen</button><button type="button" data-a="undo">Punkt zurück</button><button type="button" class="on" data-a="done">Fertig</button>'
     : '<button type="button" class="on" data-a="stop">Fertig</button>';
 }
@@ -301,19 +303,12 @@ function showStand(id){
   const d = data(), s = d && d.staende.find(s => s.id === id); if (!s) return closeSheet();
   const p = shooterAt(d, id);
   const el = sheet(standName(s), () => showStand(id), `
-    <label>Nummer<input data-nr type="number" min="1" inputmode="numeric"></label>
     <label>Name<input data-n maxlength="60"></label>
     <label>Hinweise zum Schussfeld<textarea data-h rows="3"></textarea></label>
     <label>Schütze<select data-p>${opts(d.schuetzen.map(x => [x.id, x.name + (x.stand && x.stand !== id ? ` (Stand ${d.staende.find(s => s.id === x.stand).nr})` : '')]), p && p.id, '– nicht besetzt –')}</select></label>
     <div class="row"><button type="button" class="del" data-move>Verschieben</button><button type="button" class="del" data-rm>Entfernen</button></div>`);
-  el.querySelector('[data-nr]').value = s.nr; el.querySelector('[data-n]').value = s.name || ''; el.querySelector('[data-h]').value = s.hinweis || '';
+  el.querySelector('[data-n]').value = s.name || ''; el.querySelector('[data-h]').value = s.hinweis || '';
   const set = (k, v) => mutate(d => d.staende.find(s => s.id === id)[k] = v, false);
-  onVal(el, '[data-nr]', x => {
-    const n = parseInt(x.value, 10);
-    if (!(n > 0)) return;
-    if (data().staende.some(o => o.id !== id && o.nr === n)) toast(`Nummer ${n} gibt es schon.`);
-    set('nr', n);
-  });
   onVal(el, '[data-n]', x => set('name', x.value.trim()));
   onVal(el, '[data-h]', x => set('hinweis', x.value));
   onVal(el, '[data-p]', x => mutate(d => {
