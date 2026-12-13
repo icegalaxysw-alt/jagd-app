@@ -260,6 +260,7 @@ function taskForm(id, preset){
     <label>${a.art === 'mangel' ? 'Was ist kaputt?' : 'Titel'}<input name="t" maxlength="120"></label>
     <label>Einrichtung<select name="e">${opt('', '– keine –', a.einrichtung_id)}${liveEinr().sort((x, y) => x.name.localeCompare(y.name, 'de'))
       .map(e => opt(e.id, `${e.name} (${TYP[e.typ][0]})`, a.einrichtung_id)).join('')}</select></label>
+    ${id && einr(a.einrichtung_id) ? '<button class="kgo alt" type="button" data-show>Auf Karte zeigen</button>' : ''}
     <label>Priorität<select name="p">${Object.entries(PRIO).map(([k,v]) => opt(k, v, a.prioritaet)).join('')}</select></label>
     <label>Frist<input type="date" name="f"></label>
     <fieldset class="wer"><legend>Zuständig</legend>
@@ -280,8 +281,17 @@ function taskForm(id, preset){
     if (id) change('aufgaben', id, v); else change('aufgaben', newId(), {...v, art:a.art, erledigt:false}, true);
     closeSheet(); toast('Gespeichert.');
   };
+  const show = body.querySelector('[data-show]');
+  if (show) show.onclick = () => zeigeEinr(a.einrichtung_id);
   const rm = body.querySelector('[data-rm]');
   if (rm) armButton(rm, 'Wirklich löschen?', () => { change('aufgaben', id, {deleted:true}); closeSheet(); });
+}
+
+function zeigeEinr(id){
+  const m = markers.get(id); closeSheet(); if (!m) return;
+  map.setView(m.getLatLng(), Math.max(map.getZoom(), 16), {animate:false});
+  const i = m.getElement()?.querySelector('.einr');   // kurz pulsieren, damit man sie findet
+  if (i) i.animate([{transform:'scale(1)', boxShadow:'0 0 0 0 #ffd23f'}, {transform:'scale(1.5)', boxShadow:'0 0 0 10px #ffd23f'}, {transform:'scale(1)', boxShadow:'0 0 0 0 #ffd23f'}], {duration:900, iterations:4});
 }
 
 function showList(){
