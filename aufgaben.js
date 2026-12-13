@@ -378,6 +378,26 @@ async function showWaiting(box){
   });
 }
 
+/* ---------- Eigenes Passwort ändern (nur mit Netz) ---------- */
+function showPassword(){
+  const body = openSheet('Passwort ändern', 'passwort');
+  body.innerHTML = '<form><label>Neues Passwort<input type="password" autocomplete="new-password" minlength="8" required></label>'
+    + '<label>Wiederholen<input type="password" autocomplete="new-password" minlength="8" required></label>'
+    + '<button class="kgo">Speichern</button></form><p class="ha">Mindestens 8 Zeichen.</p>';
+  const form = body.querySelector('form'), [neu, wdh] = form.querySelectorAll('input'), go = form.querySelector('button');
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    if (neu.value !== wdh.value) return toast('Die Passwörter stimmen nicht überein.', 4000);
+    go.disabled = true;
+    let fehler = 'dafür ist Netz nötig';
+    try { const {error} = await sb.auth.updateUser({password:neu.value}); fehler = error && error.message; } catch(e) {}
+    go.disabled = false;
+    if (fehler) return toast('Nicht geändert: ' + fehler, 6000);
+    toast('Passwort geändert.', 4000);
+    if (view === 'passwort') closeSheet();
+  };
+}
+
 /* ---------- Export (CSV für Excel) ---------- */
 // Werte, die Excel als Formel lesen würde, bekommen ein Hochkomma davor.
 const csvCell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
@@ -419,6 +439,7 @@ $('#tBar').onclick = e => {
   menu.innerHTML = `<button type="button" data-a="back">Ansitzkarte</button>
     ${isAdmin() ? '<button type="button" data-a="members">Mitglieder</button><button type="button" data-a="load">Einrichtungen laden (GeoJSON)</button>' : ''}
     ${me() ? '<button type="button" data-a="export">Export (CSV)</button>' : ''}
+    <button type="button" data-a="pass">Passwort ändern</button>
     <button type="button" data-a="night">Nachtmodus</button><p>${esc(me() ? `Angemeldet als ${me().name}${isAdmin() ? ' (Admin)' : ''}` : 'Nicht freigeschaltet')}</p>`;
   menu.hidden = !menu.hidden;
 };
@@ -430,6 +451,7 @@ document.addEventListener('click', e => {
   if (b.dataset.a === 'members') showMembers();
   if (b.dataset.a === 'load') $('#tFile').click();
   if (b.dataset.a === 'export') exportCsv();
+  if (b.dataset.a === 'pass') showPassword();
   if (b.dataset.a === 'night') $('#bNight').click();
 });
 $('#tSync').onclick = () => { syncErr = null; sync(); };
