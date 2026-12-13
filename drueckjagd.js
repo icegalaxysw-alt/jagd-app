@@ -1,4 +1,4 @@
-/* Modul „Drückjagdplanung“ (nur Admin): Jagden mit Ständen, Schützen, Treibern/Rotten und Treiben.
+/* Modul „Drückjagdplanung“ (nur Admin): Jagden mit Ständen, Teilnehmern (Schütze/Treiber/offen), Rotten und Treiben.
    Eine Zeile je Jagd in der Tabelle drueckjagden. Local-first: sofort lokal gespeichert, neueres updated_at gewinnt. */
 (() => {
 'use strict';
@@ -25,7 +25,7 @@ const treiben = () => { const d = data(); return d && (d.treiben.find(t => t.id 
 const fmtDate = s => s ? new Date(s).toLocaleDateString('de-DE') : 'ohne Datum';
 const jTitle = d => [d.titel || 'Drückjagd', fmtDate(d.datum)].join(' · ');
 const blank = () => ({titel:'', datum:'', treffen:'', beginn:'', ende:'', treffpunkt:'', tp:null, leiter:'', notfall:'', schuessel:'', schuesselzeit:'', freigaben:'', notiz:'',
-  staende:[], schuetzen:[], rotten:[], treiber:[], treiben:[]});
+  staende:[], schuetzen:[], rotten:[], treiber:[], offen:[], treiben:[]});
 const standName = s => `Nr.${s.nr}${s.name ? ` ${s.name}` : ''}`;
 const sortNr = list => list.slice().sort((a, b) => a.nr - b.nr);
 const nextNr = d => d.staende.reduce((n, s) => Math.max(n, s.nr), 0) + 1;
@@ -33,10 +33,39 @@ const shooterAt = (d, standId) => d.schuetzen.find(p => p.stand === standId);
 const rotte = (d, id) => d.rotten.find(r => r.id === id);
 const members = (d, id) => d.treiber.filter(t => t.rotte === id);
 
+/* ---------- Teilnehmer: je Person Schütze (schuetzen), Treiber (treiber) oder offen ---------- */
+const ROLLEN = [['schuetzen', 'Schütze'], ['treiber', 'Treiber'], ['offen', 'offen']];
+const alle = d => ROLLEN.flatMap(([k]) => d[k] || []);
+const gleich = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+// Einmalig je Jagd: wer als Schütze und als Treiber drinsteht, wird eine Person (Schütze); gibt die Namen zurück
+function migrate(d){
+  if (d.offen) return [];
+  d.offen = [];
+  const doppelt = [];
+  d.treiber = d.treiber.filter(t => {
+    const p = d.schuetzen.find(p => p.rotte === undefined && gleich(p.name, t.name));
+    if (!p) return true;
+    Object.assign(p, {rotte:t.rotte, hund:t.hund}); doppelt.push(p.name);
+    return false;
+  });
+  if (doppelt.length) fixLeaders(d);
+  return doppelt;
+}
+// Die Person behält alle Angaben (Haken, Stand, Rotte, Hund) und wechselt nur die Liste
+function setRolle(d, id, ziel){
+  const von = ROLLEN.map(r => r[0]).find(k => d[k].some(p => p.id === id));
+  if (!von || von === ziel) return;
+  const p = d[von].find(p => p.id === id);
+  if (ziel === 'schuetzen' && p.stand && shooterAt(d, p.stand)) { p.stand = null; toast(`Der bisherige Stand von ${p.name} ist inzwischen besetzt.`, 4000); }
+  d[von] = d[von].filter(x => x !== p); d[ziel].push(p); fixLeaders(d);
+}
+
 function touched(j){ j.updated_at = new Date().toISOString(); j.dirty = true; save(); queueSync(1200); }
 // Änderung an der aktuellen Jagd; redraw=false lässt das Formular stehen (Tabulator/Tippen)
 function mutate(fn, redraw = true){
   const j = jagd(); if (!j) return;
+  const doppelt = migrate(j.data);
+  if (doppelt.length) toast(`Zusammengeführt als Schütze: ${doppelt.join(', ')}`, 8000);
   fn(j.data); renumber(j.data); touched(j); drawMap(); title();
   if (redraw) refresh();
 }
@@ -125,10 +154,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .jrow>*{min-width:0}
   .jrow .grow{flex:1}
   .sp .jrow>select{max-width:55%}
-  .sp .jp{flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px}
-  .sp .jp>select{order:9;flex-basis:100%;max-width:100%}
   .sp .jchk{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:40px;color:var(--fg);font-size:15px}
   .sp .jchk input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--accent)}
+  .sp .jp{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:8px}
   .jdot{width:14px;height:14px;border-radius:50%;flex:none}
 </style>`);
 document.body.insertAdjacentHTML('beforeend', `
@@ -137,8 +165,7 @@ document.body.insertAdjacentHTML('beforeend', `
   <div id="jBar">
     <button class="tb" data-go="jagd">${ico('<path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/>')}<span>Jagd</span></button>
     <button class="tb" data-go="staende">${ico('<path d="M6 21l3-18h6l3 18M8 9h8M7 15h10"/>')}<span>Stände</span></button>
-    <button class="tb" data-go="schuetzen">${ico('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>')}<span>Schützen</span></button>
-    <button class="tb" data-go="treiber">${ico('<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M15 14c3 0 6 2 6 5"/>')}<span>Treiber</span></button>
+    <button class="tb" data-go="teilnehmer">${ico('<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M15 14c3 0 6 2 6 5"/>')}<span>Teilnehmer</span></button>
     <button class="tb" data-go="treiben">${ico('<path d="M4 18C9 18 9 6 14 6h6M16 2l4 4-4 4"/>')}<span>Treiben</span></button>
     <button class="tb more" id="jMore">${ico('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>')}<span>Mehr</span></button>
   </div>
@@ -260,8 +287,9 @@ function showJagd(){
   on(el, '[data-copy]', 'click', () => {
     const people = el.querySelector('[data-people]').checked, c = JSON.parse(JSON.stringify(data()));
     Object.assign(c, {datum:'', titel:`${c.titel || 'Drückjagd'} (Kopie)`});
-    if (!people) { c.schuetzen = []; c.treiber = []; c.rotten.forEach(r => r.fuehrer = null); }
-    c.schuetzen.forEach(p => [...PRUEF.map(x => x[0]), 'lotto', 'lottonr', 'kosten', 'betrag'].forEach(k => delete p[k])); // Haken gelten nur für diesen Jagdtag
+    migrate(c);
+    if (!people) { c.schuetzen = []; c.treiber = []; c.offen = []; c.rotten.forEach(r => r.fuehrer = null); }
+    alle(c).forEach(p => [...PRUEF.map(x => x[0]), 'lotto', 'lottonr', 'kosten', 'betrag'].forEach(k => delete p[k])); // Haken gelten nur für diesen Jagdtag
     newJagd(c); toast('Kopiert. Bitte Datum eintragen.');
   });
   on(el, '[data-tp]', 'click', () => startMode({type:'tp'}));
@@ -324,33 +352,90 @@ function showStand(id){
       mutate(d => Object.assign(d.staende.find(s => s.id === id), {lat, lng}), false); });
   });
   armButton(el.querySelector('[data-rm]'), 'Wirklich entfernen?', () => {
-    mutate(d => { d.staende = d.staende.filter(s => s.id !== id); d.schuetzen.forEach(o => { if (o.stand === id) o.stand = null; }); }, false);
+    mutate(d => { d.staende = d.staende.filter(s => s.id !== id); alle(d).forEach(o => { if (o.stand === id) o.stand = null; }); }, false);
     showStaende();
   });
 }
 
-function showSchuetzen(){
+function showTeilnehmer(){
   if (!need()) return;
-  const d = data(), ohne = d.schuetzen.filter(p => !p.stand).length;
+  if (!data().offen) mutate(() => {}, false);
+  const d = data();
+  const sortName = list => list.slice().sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const nr = p => (d.staende.find(s => s.id === p.stand) || {}).nr || 0;
-  const list = d.schuetzen.slice().sort((a, b) => nr(a) - nr(b) || a.name.localeCompare(b.name));
-  const el = sheet(`Schützen (${d.schuetzen.length})`, showSchuetzen, `
+  const staende = (p, cur, leer) => `<select class="grow" data-s>${opts(sortNr(d.staende).map(s => { const o = shooterAt(d, s.id); return [s.id, `Stand ${s.nr}${o && o.id !== p.id ? ' · ' + o.name : ''}`]; }), cur, leer)}</select>`;
+  const rotten = (cur, leer) => `<select class="grow" data-r>${opts(d.rotten.map(r => [r.id, r.name]), cur, leer)}</select>`;
+  const person = (p, rolle) => `<div class="jp" data-id="${p.id}">
+    <div class="jrow"><input class="grow${rolle === 'schuetzen' && !p.stand ? ' jbad' : ''}" data-name maxlength="60" autocomplete="off" aria-label="Name">
+      <button type="button" class="del" data-rm aria-label="Entfernen">×</button></div>
+    <div class="seg">${ROLLEN.map(([k, t]) => `<button type="button" data-rolle="${k}"${k === rolle ? ' class="on"' : ''}>${t}</button>`).join('')}</div>
+    ${rolle === 'schuetzen' ? staende(p, p.stand, 'kein Stand') : ''}
+    ${rolle === 'treiber' ? `<div class="jrow">${rotten(p.rotte, 'ohne Rotte')}
+      <label class="jchk"><input type="checkbox" data-hund${p.hund ? ' checked' : ''}> Hund</label></div>` : ''}
+    ${rolle === 'offen' ? `<div class="jrow">${staende(p, null, 'Stand wählen')}${rotten(null, 'Rotte wählen')}</div>` : ''}</div>`;
+  const ohneStand = d.schuetzen.filter(p => !p.stand).length;
+  const ohneRotte = sortName(d.treiber.filter(t => !rotte(d, t.rotte)));
+  const el = sheet(`Teilnehmer (${alle(d).length})`, showTeilnehmer, `
     <form class="jrow"><input class="grow" maxlength="60" placeholder="Name" autocomplete="off"><button type="submit" class="act">Hinzufügen</button></form>
-    ${ohne ? `<div class="jbad">${ohne} ohne Stand</div>` : ''}
-    ${list.map(p => `<div class="jrow" data-id="${p.id}"><span class="grow${p.stand ? '' : ' jbad'}">${esc(p.name)}</span>
-      <select data-s>${opts(sortNr(d.staende).map(s => { const o = shooterAt(d, s.id); return [s.id, `${s.nr}${o && o.id !== p.id ? ' · ' + o.name : ''}`]; }), p.stand, 'kein Stand')}</select>
-      <button type="button" class="del" data-rm aria-label="Entfernen">×</button></div>`).join('')}`);
-  addForm(el, name => mutate(d => d.schuetzen.push({id:newId(), name, stand:null})));
+    <div class="hint">${d.schuetzen.length} Schützen · ${d.treiber.length} Treiber · ${d.treiber.filter(t => t.hund).length} Hunde · ${d.offen.length} offen</div>
+    ${d.offen.length ? `<div class="jh">Offen (${d.offen.length})</div>${sortName(d.offen).map(p => person(p, 'offen')).join('')}` : ''}
+    <div class="jh">Schützen (${d.schuetzen.length})</div>
+    ${ohneStand ? `<div class="jbad">${ohneStand} ohne Stand</div>` : ''}
+    ${sortName(d.schuetzen).sort((a, b) => nr(a) - nr(b)).map(p => person(p, 'schuetzen')).join('')}
+    <div class="jh">Treiber (${d.treiber.length})</div>
+    ${ohneRotte.length ? `<div class="jbad">Ohne Rotte (${ohneRotte.length})</div>${ohneRotte.map(p => person(p, 'treiber')).join('')}` : ''}
+    ${d.rotten.map(r => { const m = members(d, r.id); return `<div class="mitgl sp" data-rot="${r.id}">
+      <div class="jrow"><span class="jdot" style="background:${r.farbe}"></span><input class="grow" data-rn maxlength="40">
+        <button type="button" class="del" data-rrm>Auflösen</button></div>
+      <div class="hint">${m.length} Treiber · ${m.filter(t => t.hund).length} Hunde</div>
+      <label>Rottenführer<select data-f>${opts(m.map(t => [t.id, t.name]), r.fuehrer, m.length ? '– wählen –' : 'noch keine Treiber')}</select></label>
+      ${m.map(p => person(p, 'treiber')).join('')}</div>`; }).join('')}
+    <div class="seg"><button type="button" data-newr>Neue Rotte</button></div>`);
+  addForm(el, name => {
+    if (alle(data()).some(p => gleich(p.name, name))) return toast(`${name} steht schon in der Liste.`, 4000);
+    mutate(d => d.offen.push({id:newId(), name}));
+  });
+  const pid = x => x.closest('[data-id]').dataset.id, rid = x => x.closest('[data-rot]').dataset.rot;
+  const treiber = (d, x) => d.treiber.find(t => t.id === pid(x));
+  el.querySelectorAll('[data-name]').forEach(x => x.value = alle(d).find(p => p.id === pid(x)).name);
+  onVal(el, '[data-name]', x => {
+    const id = pid(x), list = alle(data()), alt = list.find(p => p.id === id).name, name = x.value.trim();
+    if (name && list.some(p => p.id !== id && gleich(p.name, name))) toast(`${name} steht schon in der Liste.`, 4000);
+    // ohne Neuzeichnen, damit der nächste Tipp nicht ins Leere geht
+    else if (name && name !== alt) {
+      mutate(d => alle(d).find(p => p.id === id).name = name, false);
+      el.querySelectorAll(`option[value="${id}"]`).forEach(o => o.textContent = name); x.value = name;
+      return;
+    }
+    x.value = alt;
+  });
+  on(el, '[data-rolle]', 'click', x => mutate(d => setRolle(d, pid(x), x.dataset.rolle)));
   onVal(el, '[data-s]', x => mutate(d => {
-    const id = x.closest('[data-id]').dataset.id, other = x.value && shooterAt(d, x.value);
+    const id = pid(x), other = x.value && shooterAt(d, x.value);
+    alle(d).find(p => p.id === id).stand = null; setRolle(d, id, 'schuetzen');
     if (other && other.id !== id) { other.stand = null; toast(`${other.name} hat jetzt keinen Stand.`, 4000); }
     d.schuetzen.find(p => p.id === id).stand = x.value || null;
   }));
+  onVal(el, '[data-hund]', x => mutate(d => treiber(d, x).hund = x.checked));
+  onVal(el, '[data-r]', x => mutate(d => { setRolle(d, pid(x), 'treiber'); treiber(d, x).rotte = x.value || null; fixLeaders(d); }));
+  onVal(el, '[data-f]', x => mutate(d => { rotte(d, rid(x)).fuehrer = x.value || null; fixLeaders(d); }));
+  el.querySelectorAll('[data-rn]').forEach(x => x.value = rotte(d, rid(x)).name);
+  onVal(el, '[data-rn]', x => { if (x.value.trim()) mutate(d => rotte(d, rid(x)).name = x.value.trim(), false); });
+  on(el, '[data-newr]', 'click', () => mutate(d => d.rotten.push({id:newId(), name:`Rotte ${d.rotten.length + 1}`, farbe:FARBEN[d.rotten.length % FARBEN.length], fuehrer:null})));
   el.querySelectorAll('[data-rm]').forEach(b => armButton(b, 'Weg?', () => {
-    const id = b.closest('[data-id]').dataset.id;
-    mutate(d => d.schuetzen = d.schuetzen.filter(p => p.id !== id));
+    const id = pid(b);
+    mutate(d => { ROLLEN.forEach(([k]) => d[k] = d[k].filter(p => p.id !== id)); fixLeaders(d); });
+  }));
+  el.querySelectorAll('[data-rrm]').forEach(b => armButton(b, 'Wirklich?', () => {
+    const id = rid(b);
+    mutate(d => {
+      d.rotten = d.rotten.filter(r => r.id !== id);
+      alle(d).forEach(t => { if (t.rotte === id) t.rotte = null; });
+      d.treiben.forEach(t => t.pfeile = t.pfeile.filter(p => p.rotte !== id));
+    });
   }));
 }
+
 function addForm(el, add){
   const form = el.querySelector('form'), inp = form.querySelector('input');
   form.onsubmit = e => {
@@ -364,46 +449,6 @@ function addForm(el, add){
 function fixLeaders(d){
   d.rotten.forEach(r => { const m = members(d, r.id); if (!m.some(t => t.id === r.fuehrer)) r.fuehrer = m.length ? m[0].id : null; });
 }
-function showTreiber(){
-  if (!need()) return;
-  const d = data();
-  const person = t => `<div class="jrow jp" data-id="${t.id}"><span class="grow">${esc(t.name)}</span>
-    <label class="jchk"><input type="checkbox" data-hund${t.hund ? ' checked' : ''}> Hund</label>
-    <select data-r>${opts(d.rotten.map(r => [r.id, r.name]), t.rotte, 'ohne Rotte')}</select>
-    <button type="button" class="del" data-rm aria-label="Entfernen">×</button></div>`;
-  const ohne = d.treiber.filter(t => !rotte(d, t.rotte));
-  const el = sheet(`Treiber (${d.treiber.length}) · ${d.treiber.filter(t => t.hund).length} Hunde`, showTreiber, `
-    <form class="jrow"><input class="grow" maxlength="60" placeholder="Name" autocomplete="off"><button type="submit" class="act">Hinzufügen</button></form>
-    ${ohne.length ? `<div class="jbad">Ohne Rotte (${ohne.length})</div>${ohne.map(person).join('')}` : ''}
-    ${d.rotten.map(r => { const m = members(d, r.id); return `<div class="mitgl sp" data-rot="${r.id}">
-      <div class="jrow"><span class="jdot" style="background:${r.farbe}"></span><input class="grow" data-rn maxlength="40">
-        <button type="button" class="del" data-rrm>Auflösen</button></div>
-      <div class="hint">${m.length} Treiber · ${m.filter(t => t.hund).length} Hunde</div>
-      <label>Rottenführer<select data-f>${opts(m.map(t => [t.id, t.name]), r.fuehrer, m.length ? '– wählen –' : 'noch keine Treiber')}</select></label>
-      ${m.map(person).join('')}</div>`; }).join('')}
-    <div class="seg"><button type="button" data-newr>Neue Rotte</button></div>`);
-  addForm(el, name => mutate(d => d.treiber.push({id:newId(), name, hund:false, rotte:null})));
-  const pid = x => x.closest('[data-id]').dataset.id, rid = x => x.closest('[data-rot]').dataset.rot;
-  onVal(el, '[data-hund]', x => mutate(d => d.treiber.find(t => t.id === pid(x)).hund = x.checked));
-  onVal(el, '[data-r]', x => mutate(d => { d.treiber.find(t => t.id === pid(x)).rotte = x.value || null; fixLeaders(d); }));
-  onVal(el, '[data-f]', x => mutate(d => { rotte(d, rid(x)).fuehrer = x.value || null; fixLeaders(d); }));
-  el.querySelectorAll('[data-rn]').forEach(x => x.value = rotte(d, rid(x)).name);
-  onVal(el, '[data-rn]', x => { if (x.value.trim()) mutate(d => rotte(d, rid(x)).name = x.value.trim(), false); });
-  on(el, '[data-newr]', 'click', () => mutate(d => d.rotten.push({id:newId(), name:`Rotte ${d.rotten.length + 1}`, farbe:FARBEN[d.rotten.length % FARBEN.length], fuehrer:null})));
-  el.querySelectorAll('[data-rm]').forEach(b => armButton(b, 'Weg?', () => {
-    const id = pid(b);
-    mutate(d => { d.treiber = d.treiber.filter(t => t.id !== id); fixLeaders(d); });
-  }));
-  el.querySelectorAll('[data-rrm]').forEach(b => armButton(b, 'Wirklich?', () => {
-    const id = rid(b);
-    mutate(d => {
-      d.rotten = d.rotten.filter(r => r.id !== id);
-      d.treiber.forEach(t => { if (t.rotte === id) t.rotte = null; });
-      d.treiben.forEach(t => t.pfeile = t.pfeile.filter(p => p.rotte !== id));
-    });
-  }));
-}
-
 function showTreiben(){
   if (!need()) return;
   const d = data(), t = treiben();
@@ -416,7 +461,7 @@ function showTreiben(){
       ${d.rotten.map(r => `<div class="mitgl sp" data-rot="${r.id}"><div class="jrow"><span class="jdot" style="background:${r.farbe}"></span><span class="grow">${esc(r.name)}</span>
           <button type="button" class="del" data-draw>Pfeil zeichnen</button></div>
         ${t.pfeile.filter(p => p.rotte === r.id).map((p, i) => `<div class="row" data-p="${p.id}"><span class="ha">Pfeil ${i + 1}</span><button type="button" class="del" data-rm>Löschen</button></div>`).join('')}</div>`).join('')
-        || '<div class="hint">Zuerst unter „Treiber“ eine Rotte anlegen.</div>'}
+        || '<div class="hint">Zuerst unter „Teilnehmer“ eine Rotte anlegen.</div>'}
       <div class="row"><span></span><button type="button" class="del" data-rmt>Treiben löschen</button></div>` : '<div class="hint">Noch kein Treiben angelegt.</div>'}`);
   on(el, '[data-newt]', 'click', () => { const id = newId(); J.treiben = id; mutate(d => d.treiben.push({id, name:`Treiben ${d.treiben.length + 1}`, start:'', ende:'', pfeile:[]})); });
   on(el, '[data-t]', 'click', x => { J.treiben = x.dataset.t; save(); drawMap(); showTreiben(); });
@@ -656,7 +701,7 @@ function setMode(onOff){
   status();
 }
 $('#bHunt').onclick = () => { RW.showMenu(false); setMode(true); };
-const SEITEN = {jagd:showJagd, staende:showStaende, schuetzen:showSchuetzen, treiber:showTreiber, treiben:showTreiben};
+const SEITEN = {jagd:showJagd, staende:showStaende, teilnehmer:showTeilnehmer, treiben:showTreiben};
 $('#jBar').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   e.stopPropagation(); if (mode) stopMode();
