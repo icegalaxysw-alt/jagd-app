@@ -3,7 +3,7 @@
 const ARTEN = [['reh','Rehwild','Rehwild'],['rot','Rotwild','Rotwild'],['dam','Damwild','Damwild'],['schwarz','Schwarzwild','Schwarzwild'],
   ['fuchs','Fuchs','Fuchs'],['dachs','Dachs','Dachs'],['marder','Marder','Marder'],['waschbaer','Waschbär','Waschbär'],['nutria','Nutria','Nutria'],
   ['ente','Ente','Ente'],['gans','Gans','Gans'],['sonst','Sonstiges','Sonstiges']];
-const FALLE_ARTEN = ['fuchs','dachs','marder','waschbaer','nutria'];   // hier fragt das Formular nach „aus der Falle“
+const FALLE_ARTEN = ['fuchs','dachs','marder','waschbaer','nutria','sonst'];   // hier fragt das Formular nach „aus der Falle“
 const SEX = [['m','männlich'],['w','weiblich']];
 const artName = k => (ARTEN.find(a => a[0] === k) || [k, k, k])[2];
 const artOf = k => k.art === 'sonst' && k.sonst ? k.sonst : artName(k.art);
