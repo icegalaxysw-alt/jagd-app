@@ -212,11 +212,12 @@
   .sh-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
   .sh-head h2{margin:0;font:700 22px/1.1 var(--tf)}
   .sh-head .x{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;font-size:22px;cursor:pointer}
-  .photo{display:grid;place-items:center;height:180px;border:1.5px dashed var(--line);border-radius:14px;overflow:hidden;
+  .photo{display:grid;place-items:center;height:64px;border:1.5px dashed var(--line);border-radius:14px;overflow:hidden;
     cursor:pointer;color:var(--muted);position:relative;background:var(--panel2)}
   .photo input{position:absolute;opacity:0;pointer-events:none}
   .photo img{width:100%;height:100%;object-fit:cover;display:none}
   .photo.has img{display:block}.photo.has span{display:none}
+  #kill .photo.has{height:110px}
   .klbl{margin:12px 0 6px;font-size:13px;color:var(--muted)}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chips button{min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-size:15px;cursor:pointer}
@@ -241,3 +242,6 @@
   @media (prefers-reduced-motion:reduce){ #arr,#toast{transition:none} }
 
   .kfld[hidden],.jchk[hidden]{display:none}
+  #kMap{height:150px;margin-top:8px;border-radius:12px;border:1px solid var(--line);overflow:hidden}
+  .kpin{width:22px;height:22px;border-radius:50%;background:#e0452f;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.45)}
+  .kfld select{font:inherit;font-size:16px;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 10px}

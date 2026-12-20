@@ -95,12 +95,47 @@ function kRender(){
     : [kForm.revier || 'außerhalb der Reviere', kForm.sitz ? `nächster Sitz ${kForm.sitz}${kForm.sitzM ? ` (${kForm.sitzM} m)` : ''}` : ''].filter(Boolean).join(' · ');
   $('#kMeta').textContent = `${t} Uhr · ${where}`;
 }
-function kSetPos(lat, lng){
+function kSetPos(lat, lng, fromMap){
   const p = {lat, lng}, ns = nearestStand(p);
   Object.assign(kForm, {lat, lng, locating:false, revier: revierAt(p), sitz: ns ? ns.name : '', sitzM: ns ? ns.m : 0});
-  kRender();
+  kRender(); kMapSync(!fromMap);
 }
-function openOv(id, on){ $(id).hidden = !on; }
+// Mini-Karte im Formular: Standort sehen, Marker ziehen, auf die Karte oder einen Sitz tippen
+let kMap = null, kMark = null, kStandLayer = null;
+function kMapInit(){
+  if (kMap) return;
+  kMap = L.map('kMap', {zoomControl:false, attributionControl:false});
+  L.tileLayer(SAT_URL, {maxZoom:19, crossOrigin:''}).addTo(kMap);
+  kStandLayer = L.layerGroup().addTo(kMap);
+  kMap.on('click', e => { if (kForm) kSetPos(e.latlng.lat, e.latlng.lng, true); });
+}
+function kPickStand(s){
+  if (!kForm) return;
+  kSetPos(s.lat, s.lng);
+  kForm.sitz = s.name || 'Sitz'; kForm.sitzM = 0; kRender();
+}
+function kMapOpen(){
+  if (!kForm) return;
+  kMapInit();
+  const sel = $('#kSitz');
+  sel.innerHTML = '<option value="">– Sitz wählen –</option>' + state.stands.map((s, i) => `<option value="${i}">${esc(s.name || 'Sitz')}</option>`).join('');
+  sel.onchange = () => { const s = state.stands[sel.value]; sel.value = ''; if (s) kPickStand(s); };
+  kStandLayer.clearLayers();
+  state.stands.forEach(s => L.circleMarker([s.lat, s.lng], {radius:7, color:'#fff', weight:2, fillColor:'#c9a24a', fillOpacity:1})
+    .on('click', ev => { L.DomEvent.stopPropagation(ev); kPickStand(s); }).addTo(kStandLayer));
+  if (kMark) { kMark.remove(); kMark = null; }
+  setTimeout(() => { if (!kMap) return; kMap.invalidateSize(); if (kForm && kForm.lat != null) kMapSync(true); else { const c = map.getCenter(); kMap.setView(c, Math.max(14, Math.min(map.getZoom(), 17))); } }, 60);
+}
+function kMapSync(center){
+  if (!kMap || !kForm || kForm.lat == null) return;
+  const ll = [kForm.lat, kForm.lng];
+  if (!kMark) {
+    kMark = L.marker(ll, {draggable:true, icon:L.divIcon({className:'', html:'<div class="kpin"></div>', iconSize:[22,22], iconAnchor:[11,11]})}).addTo(kMap);
+    kMark.on('dragend', () => { const q = kMark.getLatLng(); if (kForm) kSetPos(q.lat, q.lng, true); });
+  } else kMark.setLatLng(ll);
+  if (center) { kMap.invalidateSize(); kMap.setView(ll, 17); }
+}
+function openOv(id, on){ $(id).hidden = !on; if (on && id === '#kill') kMapOpen(); }
 document.querySelectorAll('.ov').forEach(o => o.addEventListener('click', e => {
   if (e.target === o || e.target.closest('[data-close]')) o.hidden = true;
 }));
