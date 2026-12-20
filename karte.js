@@ -114,7 +114,7 @@ $('#bDraw').onclick = () => {
 };
 map.on('pm:drawend', () => $('#bDraw').classList.remove('on'));
 map.on('pm:create', e => {
-  if (e.shape !== 'Polygon') return;
+  if (e.shape !== 'Polygon' || window.RW_TEAMDRAW) return;   // RW_TEAMDRAW: Revierflächen der Revieraufgaben (aufgaben.js)
   map.removeLayer(e.layer);
   const r = newRevier(e.layer.toGeoJSON().geometry);
   addRevierLayer(r); updateArea(); queueWind(600);

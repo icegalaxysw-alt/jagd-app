@@ -14,13 +14,17 @@ const PRIO = {hoch:'hoch', normal:'normal', niedrig:'niedrig'};
 
 /* ---------- Speicher ---------- */
 const LS = 'revierteam.v1';
-const EMPTY = () => ({user:null, mitglieder:[], revierflaechen:[], einrichtungen:[], aufgaben:[], queue:[]});
+const EMPTY = () => ({user:null, mitglieder:[], reviere:[], revierflaechen:[], einrichtungen:[], aufgaben:[], queue:[]});
 let T = EMPTY();
 try { const s = JSON.parse(localStorage.getItem(LS)); if (s) T = Object.assign(T, s); } catch(e) {}
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(T)); } catch(e) {} };
 
 const me = () => T.mitglieder.find(m => m.user_id === T.user);
 const isAdmin = () => !!me() && me().rolle === 'admin';
+// Förster: dürfen Reviere und Einrichtungen einzeichnen/ändern (aber keine Mitglieder verwalten)
+const isBearb = () => !!me() && (me().rolle === 'admin' || me().rolle === 'foerster');
+const RV = () => T.reviere.length ? T.reviere : [{id:'isenbuettel', name:'Isenbüttel'}];
+const revierName = () => { const r = me() && me().revier; return (RV().find(x => x.id === r) || {}).name || ''; };
 const nameOf = id => (T.mitglieder.find(m => m.user_id === id) || {}).name || 'unbekannt';
 const einr = id => T.einrichtungen.find(e => e.id === id);
 const liveEinr = () => T.einrichtungen.filter(e => !e.deleted);
@@ -70,7 +74,9 @@ async function sync(){
     const user = T.user;
     const res = await Promise.all(names.map(n => sb.from(n).select('*')));
     const bad = res.find(r => r.error); if (bad) throw bad.error;
+    const rv = await sb.from('reviere').select('*');   // fehlt vor der Revier-Migration: dann ignorieren
     if (user === T.user) {
+      if (!rv.error) T.reviere = rv.data;
       names.forEach((n, i) => { T[n] = res[i].data; });
       // noch nicht hochgeladene Änderungen (während des Ladens entstanden) wieder darüberlegen
       for (const op of T.queue) {
@@ -193,7 +199,7 @@ function einrContent(id){
   const open = liveAuf().filter(a => a.einrichtung_id === id && !a.erledigt);
   const redraw = () => showEinr(id);
   el.innerHTML = `
-    ${isAdmin() ? `<label>Name<input name="n" maxlength="60"></label>
+    ${isBearb() ? `<label>Name<input name="n" maxlength="60"></label>
       <label>Typ<select name="t">${Object.entries(TYP).map(([k,v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label>
       <label>Notiz<textarea name="o" rows="2"></textarea></label>`
     : `<div><b>${esc(e.name)}</b><div class="ha">${TYP[e.typ][0]}</div>${e.notiz ? `<div>${esc(e.notiz)}</div>` : ''}</div>`}
@@ -202,11 +208,11 @@ function einrContent(id){
     <div class="row"><span class="ha">Kontrolle: ${e.letzte_kontrolle ? fmtDate(e.letzte_kontrolle) : 'noch keine'}</span><button type="button" class="del" data-k>Heute geprüft</button></div>
     ${open.map(a => `<div class="hint">• ${a.art === 'mangel' ? 'Mangel: ' : ''}${esc(a.titel)}</div>`).join('')}
     <div class="seg"><button type="button" data-new="mangel">Mangel melden</button><button type="button" data-new="aufgabe">Aufgabe anlegen</button></div>
-    ${isAdmin() ? '<div class="row"><button type="button" class="del" data-move>Verschieben</button><button type="button" class="del" data-rm>Entfernen</button></div>' : ''}`;
+    ${isBearb() ? '<div class="row"><button type="button" class="del" data-move>Verschieben</button><button type="button" class="del" data-rm>Entfernen</button></div>' : ''}`;
   el.querySelectorAll('[data-z]').forEach(b => b.onclick = ev => { ev.stopPropagation(); change('einrichtungen', id, {zustand:b.dataset.z}); redraw(); });
   el.querySelector('[data-k]').onclick = ev => { ev.stopPropagation(); change('einrichtungen', id, {letzte_kontrolle:today()}); redraw(); };
   el.querySelectorAll('[data-new]').forEach(b => b.onclick = ev => { ev.stopPropagation(); taskForm(null, {art:b.dataset.new, einrichtung_id:id}); });
-  if (isAdmin()) {
+  if (isBearb()) {
     const n = el.querySelector('[name=n]'), t = el.querySelector('[name=t]'), o = el.querySelector('[name=o]');
     n.value = e.name; t.value = e.typ; o.value = e.notiz || '';
     n.onchange = () => { if (n.value.trim()) change('einrichtungen', id, {name:n.value.trim()}); };
@@ -297,7 +303,7 @@ function zeigeEinr(id){
 function showList(){
   const body = openSheet('Einrichtungen', 'liste');
   const list = liveEinr().sort((a, b) => a.name.localeCompare(b.name, 'de', {numeric:true}));
-  body.innerHTML = (isAdmin() ? '<button class="kgo alt" type="button" data-add>Neue Einrichtung</button>' : '') + (list.map(e =>
+  body.innerHTML = (isBearb() ? '<button class="kgo alt" type="button" data-add>Neue Einrichtung</button>' : '') + (list.map(e =>
     `<div class="titem" data-id="${esc(e.id)}"><div class="einr z-${e.zustand}">${TYP[e.typ][1]}</div>
      <div class="i"><b>${esc(e.name)}</b>${TYP[e.typ][0]} · ${ZUSTAND[e.zustand]}</div></div>`).join('') || '<p class="ha">Noch keine Einrichtungen.</p>');
   const add = body.querySelector('[data-add]');
@@ -345,15 +351,18 @@ function showMembers(){
   const list = [...T.mitglieder].sort((a, b) => a.name.localeCompare(b.name, 'de'));
   body.innerHTML = list.map(m => { const self = m.user_id === T.user; return `<div class="sp mitgl" data-id="${esc(m.user_id)}">
     <label>${self ? 'Du (Admin)' : 'Name'}<input maxlength="40" value="${esc(m.name)}"></label>
-    ${self ? '' : `<div class="row"><select aria-label="Rolle"><option value="mitglied">Mitglied</option>
-      <option value="admin" ${m.rolle === 'admin' ? 'selected' : ''}>Admin</option></select>
+    ${self ? '' : `<div class="row"><select aria-label="Rolle" data-rolle><option value="mitglied">Mitglied</option>
+      <option value="foerster" ${m.rolle === 'foerster' ? 'selected' : ''}>Förster</option>
+      ${m.rolle === 'admin' ? '<option value="admin" selected>Admin</option>' : ''}</select>
+      <select aria-label="Revier" data-rev>${RV().map(r => `<option value="${esc(r.id)}" ${m.revier === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>
       <button type="button" class="del" data-rm>Zugriff entziehen</button></div>`}</div>`; }).join('')
     + '<div data-wait></div><p class="ha">Neue Konten legst du in Supabase an und gibst sie dann hier frei.</p>';
   showWaiting(body.querySelector('[data-wait]'));
   body.querySelectorAll('.mitgl').forEach(row => {
-    const id = row.dataset.id, inp = row.querySelector('input'), sel = row.querySelector('select'), rm = row.querySelector('[data-rm]');
+    const id = row.dataset.id, inp = row.querySelector('input'), sel = row.querySelector('[data-rolle]'), rev = row.querySelector('[data-rev]'), rm = row.querySelector('[data-rm]');
     inp.onchange = () => { const name = inp.value.trim(); if (name) member(sb.from('mitglieder').update({name})); else showMembers(); };
     if (sel) sel.onchange = () => member(sb.from('mitglieder').update({rolle:sel.value}));
+    if (rev) rev.onchange = () => member(sb.from('mitglieder').update({revier:rev.value}));
     if (rm) armButton(rm, 'Wirklich entziehen?', () => member(sb.from('mitglieder').delete()));
     async function member(q){
       let ok = false;
@@ -373,6 +382,7 @@ async function showWaiting(box){
   box.innerHTML = konten.map(k => `<div class="sp mitgl" data-id="${esc(k.user_id)}">
     <p class="ha">Wartet auf Freigabe: ${esc(k.email)}</p>
     <label>Name<input maxlength="40" value="${esc(String(k.email).split('@')[0])}"></label>
+    <label>Revier<select data-rv>${RV().map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select></label>
     <div class="row"><button type="button" class="del" data-ok>Freigeben</button></div></div>`).join('');
   box.querySelectorAll('.mitgl').forEach(row => {
     row.querySelector('[data-ok]').onclick = async ev => {
@@ -380,13 +390,63 @@ async function showWaiting(box){
       if (!name) return toast('Bitte einen Namen eintragen.');
       ev.target.disabled = true;
       let ok = false;
-      try { const {error} = await sb.rpc('mitglied_freigeben', {konto:row.dataset.id, anzeigename:name}); ok = !error; } catch(e) {}
+      const args = {konto:row.dataset.id, anzeigename:name};
+      if (T.reviere.length) args.revier_id = row.querySelector('[data-rv]').value;   // vor der Revier-Migration ohne Revier
+      try { const {error} = await sb.rpc('mitglied_freigeben', args); ok = !error; } catch(e) {}
       toast(ok ? 'Freigegeben.' : 'Nicht gespeichert – dafür ist Netz nötig.', 4000);
       if (ok) await sync();
       if (view === 'mitglieder') showMembers();
     };
   });
 }
+
+/* ---------- Revier wechseln (nur Admin, nur mit Netz) ---------- */
+function showRevierWechsel(){
+  const body = openSheet('Revier wechseln', 'revierwahl');
+  const cur = me() && me().revier;
+  body.innerHTML = RV().map(r => `<button type="button" class="kgo${r.id === cur ? '' : ' alt'}" data-r="${esc(r.id)}">${esc(r.name)}${r.id === cur ? ' (aktiv)' : ''}</button>`).join('')
+    + '<p class="ha">Nur mit Netz. Die App lädt danach neu.</p>';
+  body.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => {
+    if (b.dataset.r === cur) return closeSheet();
+    if (!navigator.onLine) return toast('Dafür ist Netz nötig.', 4000);
+    if (T.queue.length) return toast('Erst abgleichen – es sind noch Änderungen offen.', 5000);
+    let ok = false;
+    try { const {error} = await sb.rpc('revier_wechseln', {revier_id:b.dataset.r}); ok = !error; } catch(e) {}
+    if (!ok) return toast('Nicht gewechselt.', 4000);
+    // lokale Kopien des alten Reviers verwerfen (Revieraufgaben, Drückjagden, Kirrungen)
+    try { [LS, 'drueckjagd.v1', 'revierkirr.v1'].forEach(k => localStorage.removeItem(k)); } catch(e) {}
+    location.reload();
+  });
+}
+
+/* ---------- Reviergrenzen (Admin und Förster) ---------- */
+let teamDraw = false;
+function showReviere(){
+  const body = openSheet('Reviere (Grenzen)', 'reviere');
+  const list = T.revierflaechen.filter(f => !f.deleted);
+  body.innerHTML = '<button class="kgo alt" type="button" data-draw>Neues Revier einzeichnen</button>'
+    + (list.map(f => `<div class="sp mitgl" data-id="${esc(f.id)}"><label>Name<input maxlength="60" value="${esc(f.name)}"></label>
+      <div class="row"><button type="button" class="del" data-zoom>Anzeigen</button><button type="button" class="del" data-rm>Löschen</button></div></div>`).join('')
+      || '<p class="ha">Noch keine Reviere eingezeichnet.</p>');
+  body.querySelector('[data-draw]').onclick = () => {
+    closeSheet(); placing = false; teamDraw = true; window.RW_TEAMDRAW = true;
+    map.pm.enableDraw('Polygon', {pathOptions:{color:'#6f9bd1', weight:3, fillOpacity:.06}, finishOn:null});
+    toast('Grenzpunkte antippen, zum Abschließen den ersten Punkt erneut antippen.', 5000);
+  };
+  body.querySelectorAll('.mitgl').forEach(row => {
+    const id = row.dataset.id, f = T.revierflaechen.find(x => x.id === id), inp = row.querySelector('input');
+    inp.onchange = () => { const n = inp.value.trim(); if (n) change('revierflaechen', id, {name:n}); };
+    row.querySelector('[data-zoom]').onclick = () => { closeSheet(); map.fitBounds(L.geoJSON(f.geom).getBounds(), {padding:[30, 30]}); };
+    armButton(row.querySelector('[data-rm]'), 'Wirklich löschen?', () => { change('revierflaechen', id, {deleted:true}); showReviere(); });
+  });
+}
+map.on('pm:create', e => {
+  if (!teamDraw || e.shape !== 'Polygon') return;
+  map.removeLayer(e.layer);
+  change('revierflaechen', newId(), {name:`Revier ${T.revierflaechen.filter(f => !f.deleted).length + 1}`, geom:e.layer.toGeoJSON().geometry}, true);
+  toast('Revier gespeichert. Umbenennen unter „Reviere (Grenzen)“.', 5000);
+});
+map.on('pm:drawend', () => setTimeout(() => { teamDraw = false; window.RW_TEAMDRAW = false; }, 0));
 
 /* ---------- Eigenes Passwort ändern (nur mit Netz) ---------- */
 function showPassword(){
@@ -447,10 +507,11 @@ $('#tBar').onclick = e => {
   if (b.id !== 'tMore') { $('#tMenu').hidden = true; return b.dataset.go === 'liste' ? showList() : showTasks(b.dataset.go === 'meine'); }
   const menu = $('#tMenu');
   menu.innerHTML = `<button type="button" data-a="back">Ansitzkarte</button>
-    ${isAdmin() ? '<button type="button" data-a="members">Mitglieder</button><button type="button" data-a="load">Einrichtungen laden (GeoJSON)</button>' : ''}
+    ${isAdmin() ? '<button type="button" data-a="members">Mitglieder</button>' + (T.reviere.length ? '<button type="button" data-a="revier">Revier wechseln</button>' : '') : ''}
+    ${isBearb() ? '<button type="button" data-a="reviere">Reviere (Grenzen)</button><button type="button" data-a="load">Einrichtungen laden (GeoJSON)</button>' : ''}
     ${me() ? '<button type="button" data-a="export">Export (CSV)</button>' : ''}
     <button type="button" data-a="pass">Passwort ändern</button>
-    <button type="button" data-a="night">Nachtmodus</button><p>${esc(me() ? `Angemeldet als ${me().name}${isAdmin() ? ' (Admin)' : ''}` : 'Nicht freigeschaltet')}</p>`;
+    <button type="button" data-a="night">Nachtmodus</button><p>${esc(me() ? `Angemeldet als ${me().name}${isAdmin() ? ' (Admin)' : me().rolle === 'foerster' ? ' (Förster)' : ''}${revierName() ? ' · Revier ' + revierName() : ''}` : 'Nicht freigeschaltet')}</p>`;
   menu.hidden = !menu.hidden;
 };
 document.addEventListener('click', e => {
@@ -459,6 +520,8 @@ document.addEventListener('click', e => {
   if (!b) return;
   if (b.dataset.a === 'back') setMode(false);
   if (b.dataset.a === 'members') showMembers();
+  if (b.dataset.a === 'revier') showRevierWechsel();
+  if (b.dataset.a === 'reviere') showReviere();
   if (b.dataset.a === 'load') $('#tFile').click();
   if (b.dataset.a === 'export') exportCsv();
   if (b.dataset.a === 'pass') showPassword();

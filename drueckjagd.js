@@ -86,7 +86,7 @@ async function sync(){
     const me = await sb.from('mitglieder').select('rolle').eq('user_id', user).maybeSingle();
     if (me.error) throw me.error;
     if (user !== J.user) throw null;
-    J.admin = !!me.data && me.data.rolle === 'admin'; save(); gate();
+    J.admin = !!me.data && (me.data.rolle === 'admin' || me.data.rolle === 'foerster');   // Admin und Förster save(); gate();
     if (J.admin) {
       const res = await sb.from('drueckjagden').select('*');
       if (res.error) throw res.error;
@@ -175,7 +175,7 @@ document.body.insertAdjacentHTML('beforeend', `
 <div id="jSheet" class="ov" hidden><div class="sh"><div class="sh-head"><h2></h2><button class="x" type="button" aria-label="Schließen">×</button></div><div class="body"></div></div></div>
 <div id="jDraw" hidden><div></div><div class="seg"></div></div>
 <input type="file" id="jFile" accept=".json,.geojson,application/json,application/geo+json" hidden>`);
-$('#bTasks').insertAdjacentHTML('afterend', '<button id="bHunt" role="menuitem" hidden>Drückjagdplanung <small>nur Admin</small></button>');
+$('#bTasks').insertAdjacentHTML('afterend', '<button id="bHunt" role="menuitem" hidden>Drückjagdplanung <small>Admin · Förster</small></button>');
 const gate = () => { $('#bHunt').hidden = !J.admin; if (!J.admin && active) setMode(false); };
 const title = () => { $('#jTop h1').textContent = data() ? jTitle(data()) : 'Drückjagdplanung'; };
 
