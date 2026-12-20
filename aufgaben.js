@@ -361,14 +361,14 @@ function showMembers(){
   showWaiting(body.querySelector('[data-wait]'));
   body.querySelectorAll('.mitgl').forEach(row => {
     const id = row.dataset.id, inp = row.querySelector('input'), sel = row.querySelector('[data-rolle]'), rev = row.querySelector('[data-rev]'), rm = row.querySelector('[data-rm]');
-    inp.onchange = () => { const name = inp.value.trim(); if (name) member(sb.from('mitglieder').update({name})); else showMembers(); };
-    if (sel) sel.onchange = () => member(sb.from('mitglieder').update({rolle:sel.value}));
-    if (rev) rev.onchange = () => member(sb.from('mitglieder').update({revier:rev.value}));
+    inp.onchange = () => { const name = inp.value.trim(); if (name) member(sb.from('mitglieder').update({name}), `Name: ${name}`); else showMembers(); };
+    if (sel) sel.onchange = () => member(sb.from('mitglieder').update({rolle:sel.value}), `Rolle: ${sel.options[sel.selectedIndex].text}`);
+    if (rev) rev.onchange = () => member(sb.from('mitglieder').update({revier:rev.value}), `Revier: ${rev.options[rev.selectedIndex].text}`);
     if (rm) armButton(rm, 'Wirklich entziehen?', () => member(sb.from('mitglieder').delete()));
-    async function member(q){
+    async function member(q, was){
       let ok = false;
       if (navigator.onLine) try { const {data, error} = await q.eq('user_id', id).select(); ok = !error && data.length === 1; } catch(e) {}
-      toast(ok ? 'Gespeichert.' : 'Nicht gespeichert – dafür ist Netz nötig.', 4000);
+      toast(ok ? `Gespeichert${was ? ' – ' + was : ''}.` : 'Nicht gespeichert – dafür ist Netz nötig.', 4000);
       if (ok) await sync();
       if (view === 'mitglieder') showMembers();
     }
@@ -383,18 +383,22 @@ async function showWaiting(box){
   box.innerHTML = konten.map(k => `<div class="sp mitgl" data-id="${esc(k.user_id)}">
     <p class="ha">Wartet auf Freigabe: ${esc(k.email)}</p>
     <label>Name<input maxlength="40" value="${esc(String(k.email).split('@')[0])}"></label>
-    <label>Revier<select data-rv>${RV().map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select></label>
+    <label>Revier<select data-rv><option value="" selected disabled>– bitte wählen –</option>${RV().map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select></label>
     <div class="row"><button type="button" class="del" data-ok>Freigeben</button></div></div>`).join('');
   box.querySelectorAll('.mitgl').forEach(row => {
     row.querySelector('[data-ok]').onclick = async ev => {
       const name = row.querySelector('input').value.trim();
       if (!name) return toast('Bitte einen Namen eintragen.');
+      const revSel = row.querySelector('[data-rv]');
+      if (T.reviere.length && revSel && !revSel.value) return toast('Bitte ein Revier wählen.');
       ev.target.disabled = true;
       let ok = false;
       const args = {konto:row.dataset.id, anzeigename:name};
-      if (T.reviere.length) args.revier_id = row.querySelector('[data-rv]').value;   // vor der Revier-Migration ohne Revier
+      if (T.reviere.length) args.revier_id = revSel.value;   // vor der Revier-Migration ohne Revier
       try { const {error} = await sb.rpc('mitglied_freigeben', args); ok = !error; } catch(e) {}
-      toast(ok ? 'Freigegeben.' : 'Nicht gespeichert – dafür ist Netz nötig.', 4000);
+      const revTxt = revSel ? revSel.options[revSel.selectedIndex].text : '';
+      toast(ok ? `Freigegeben: ${name}${revTxt ? ' – ' + revTxt : ''}.` : 'Nicht gespeichert – dafür ist Netz nötig.', 4000);
+      if (!ok) ev.target.disabled = false;
       if (ok) await sync();
       if (view === 'mitglieder') showMembers();
     };

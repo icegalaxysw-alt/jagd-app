@@ -87,7 +87,8 @@ async function sync(){
     const me = await sb.from('mitglieder').select('rolle').eq('user_id', user).maybeSingle();
     if (me.error) throw me.error;
     if (user !== J.user) throw null;
-    J.admin = !!me.data && (me.data.rolle === 'admin' || me.data.rolle === 'foerster');   // Admin und Förster save(); gate();
+    J.admin = !!me.data && (me.data.rolle === 'admin' || me.data.rolle === 'foerster');   // Admin und Förster
+    save(); gate();
     if (J.admin) {
       const res = await sb.from('drueckjagden').select('*');
       if (res.error) throw res.error;
