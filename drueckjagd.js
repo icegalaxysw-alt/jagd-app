@@ -211,7 +211,7 @@ function drawMap(){
   for (const s of d.staende) {
     const p = shooterAt(d, s.id);
     const m = L.marker([s.lat, s.lng], {pmIgnore:true, icon:L.divIcon({className:'stand-ic', iconSize:[30,30], iconAnchor:[15,15],
-      html:`<div class="jst${p ? '' : ' free'}">${s.nr}</div><div class="lbl">${esc(standName(s) + (p ? ` · ${p.name}` : ''))}</div>`})}).addTo(group);
+      html:`<div class="jst${p ? '' : ' free'}">${esc(s.nr)}</div><div class="lbl">${esc(standName(s) + (p ? ` · ${p.name}` : ''))}</div>`})}).addTo(group);
     m.on('click', () => { if (mode) map.fire('click', {latlng:m.getLatLng()}); else if (!moving) showStand(s.id); });
     markers.set(s.id, m);
   }
@@ -681,7 +681,7 @@ function showPrint(leiter){
     printLabel(pMap, p.pts, [...(d.treiben.length > 1 || !r ? [t.name] : []), ...(r ? umbruch(r.name) : [])], belegt);
   }));
   besetzt.forEach((s, i) => L.marker(pMap.containerPointToLatLng([punkte[i].x, punkte[i].y]), {interactive:false, pmIgnore:true, zIndexOffset:1000,
-    icon:L.divIcon({className:'pst-ic', iconSize:[24,24], iconAnchor:[12,12], html:`<div>${s.nr}</div>`})}).addTo(pMap));
+    icon:L.divIcon({className:'pst-ic', iconSize:[24,24], iconAnchor:[12,12], html:`<div>${esc(s.nr)}</div>`})}).addTo(pMap));
 }
 document.head.insertAdjacentHTML('beforeend', `<style>
   #jPrint{position:fixed;inset:0;z-index:2500;overflow:auto;background:#555;padding:calc(8px + env(safe-area-inset-top)) 0 24px}

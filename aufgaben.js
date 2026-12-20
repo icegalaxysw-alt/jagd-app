@@ -179,7 +179,7 @@ function drawMap(){
     L.geoJSON(f.geom, {pmIgnore:true, interactive:false, style:{color:'#6f9bd1', weight:3, fillOpacity:.06}}).addTo(teamGroup);
   for (const e of liveEinr()) {
     const m = L.marker([e.lat, e.lng], {pmIgnore:true, icon:L.divIcon({className:'stand-ic', iconSize:[28,28], iconAnchor:[14,14], popupAnchor:[0,-12],
-      html:`<div class="einr z-${e.zustand}">${TYP[e.typ][1]}</div><div class="lbl">${esc(e.name)}</div>`})}).addTo(teamGroup);
+      html:`<div class="einr z-${esc(e.zustand)}">${TYP[e.typ][1]}</div><div class="lbl">${esc(e.name)}</div>`})}).addTo(teamGroup);
     m.on('click', () => { if (!moving && !placing) showEinr(e.id); });
     markers.set(e.id, m);
   }
@@ -304,7 +304,7 @@ function showList(){
   const body = openSheet('Einrichtungen', 'liste');
   const list = liveEinr().sort((a, b) => a.name.localeCompare(b.name, 'de', {numeric:true}));
   body.innerHTML = (isBearb() ? '<button class="kgo alt" type="button" data-add>Neue Einrichtung</button>' : '') + (list.map(e =>
-    `<div class="titem" data-id="${esc(e.id)}"><div class="einr z-${e.zustand}">${TYP[e.typ][1]}</div>
+    `<div class="titem" data-id="${esc(e.id)}"><div class="einr z-${esc(e.zustand)}">${TYP[e.typ][1]}</div>
      <div class="i"><b>${esc(e.name)}</b>${TYP[e.typ][0]} · ${ZUSTAND[e.zustand]}</div></div>`).join('') || '<p class="ha">Noch keine Einrichtungen.</p>');
   const add = body.querySelector('[data-add]');
   if (add) add.onclick = () => { closeSheet(); placing = true; toast('Auf die Karte tippen, um die Einrichtung zu setzen.', 4000); };
