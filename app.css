@@ -239,3 +239,5 @@
   .kitem .acts button.armed{background:var(--danger);color:#fff}
   #ver{padding:6px 12px 4px;font-size:12px;color:var(--muted)}
   @media (prefers-reduced-motion:reduce){ #arr,#toast{transition:none} }
+
+  .kfld[hidden],.jchk[hidden]{display:none}

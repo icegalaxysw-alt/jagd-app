@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css" integrity="sha384-nfYqa/3Xh7kCl9/bO8fCcmqGuhuVWAle+CQgdE/LdgaQiO6fSkKh8C0fLdCVrrQJ" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=39">
+<link rel="stylesheet" href="app.css?v=40">
 </head>
 <body>
 <div id="map"></div>
@@ -95,9 +95,12 @@
     <label class="photo" id="kPhotoBox"><input type="file" id="kPhoto" accept="image/*"><img id="kImg" alt="Foto"><span>Foto aufnehmen oder auswählen</span></label>
     <div class="klbl">Tierart</div><div class="chips" id="kArt"></div>
     <div class="klbl">Geschlecht</div><div class="chips" id="kSex"></div>
-    <label class="kfld">Gewicht in kg (freiwillig)<input id="kKg" inputmode="decimal" placeholder="z. B. 14,5"></label>
+    <label class="kfld" id="kSonstBox" hidden>Welche Tierart?<input id="kSonst" maxlength="40" placeholder="z. B. Mink" autocomplete="off"></label>
+    <label class="jchk" id="kFalleBox" hidden style="margin-top:12px"><input type="checkbox" id="kFalle"> Aus der Falle entnommen</label>
+    <label class="kfld">Gewicht in kg (freiwillig, auch später)<input id="kKg" inputmode="decimal" placeholder="z. B. 14,5"></label>
     <div class="kmeta" id="kMeta"></div>
     <button class="kgo" id="kSave" type="button" disabled>Speichern &amp; teilen</button>
+    <button class="kgo alt" id="kLater" type="button" disabled style="margin-top:8px">Nur speichern – später teilen</button>
   </div>
 </div>
 <div id="strecke" class="ov" hidden>
@@ -127,14 +130,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.js" integrity="sha384-7CTDkMmRSjHvjl8ftuwzLq/ogrEnsuNoi3825eH06KuMNWWwcfaNIHol5+I3EAzO" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
-<script src="basis.js?v=39"></script>
-<script src="karte.js?v=39"></script>
-<script src="wetter.js?v=39"></script>
-<script src="werkzeuge.js?v=39"></script>
-<script src="strecke.js?v=39"></script>
-<script src="kirr.js?v=39"></script>
-<script src="app.js?v=39"></script>
-<script src="aufgaben.js?v=39"></script>
-<script src="drueckjagd.js?v=39"></script>
+<script src="basis.js?v=40"></script>
+<script src="karte.js?v=40"></script>
+<script src="wetter.js?v=40"></script>
+<script src="werkzeuge.js?v=40"></script>
+<script src="strecke.js?v=40"></script>
+<script src="kirr.js?v=40"></script>
+<script src="app.js?v=40"></script>
+<script src="aufgaben.js?v=40"></script>
+<script src="drueckjagd.js?v=40"></script>
 </body>
 </html>

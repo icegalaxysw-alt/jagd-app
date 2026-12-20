@@ -1,9 +1,12 @@
 'use strict';
 /* ---------- Abschuss erfassen + Strecke (nur auf diesem Gerät, IndexedDB) ---------- */
-const ARTEN = [['reh','Reh','Rehwild'],['dam','Dam','Damwild'],['schwarz','Schwarz','Schwarzwild'],['fuchs','Fuchs','Fuchs'],
-  ['dachs','Dachs','Dachs'],['waschbaer','Waschbär','Waschbär'],['nutria','Nutria','Nutria'],['ente','Ente','Ente'],['gans','Gans','Gans']];
+const ARTEN = [['reh','Rehwild','Rehwild'],['rot','Rotwild','Rotwild'],['dam','Damwild','Damwild'],['schwarz','Schwarzwild','Schwarzwild'],
+  ['fuchs','Fuchs','Fuchs'],['dachs','Dachs','Dachs'],['marder','Marder','Marder'],['waschbaer','Waschbär','Waschbär'],['nutria','Nutria','Nutria'],
+  ['ente','Ente','Ente'],['gans','Gans','Gans'],['sonst','Sonstiges','Sonstiges']];
+const FALLE_ARTEN = ['fuchs','dachs','marder','waschbaer','nutria'];   // hier fragt das Formular nach „aus der Falle“
 const SEX = [['m','männlich'],['w','weiblich']];
 const artName = k => (ARTEN.find(a => a[0] === k) || [k, k, k])[2];
+const artOf = k => k.art === 'sonst' && k.sonst ? k.sonst : artName(k.art);
 const sexName = k => (SEX.find(a => a[0] === k) || [k, k])[1];
 let kdbP = null;
 function kdb(){
@@ -61,7 +64,7 @@ function nearestStand(p){
 function killText(k){
   const t = new Date(k.ts);
   const lines = [`Abschuss ${t.toLocaleDateString('de-DE')}`,
-    artName(k.art) + ', ' + sexName(k.sex) + (k.kg ? `, ${String(k.kg).replace('.', ',')} kg` : '')];
+    artOf(k) + ', ' + sexName(k.sex) + (k.kg ? `, ${String(k.kg).replace('.', ',')} kg` : '') + (k.falle ? ' (aus der Falle)' : '')];
   const where = [k.revier, k.sitz ? 'Sitz ' + k.sitz : ''].filter(Boolean).join(' · ');
   if (where) lines.push(where);
   if (k.lat != null) lines.push(`📍 https://maps.google.com/?q=${k.lat.toFixed(5)},${k.lng.toFixed(5)}`);
@@ -74,19 +77,22 @@ function shareKill(k){
     const f = new File([k.photo], 'Abschuss-' + new Date(k.ts).toISOString().slice(0, 10) + '.jpg', {type:'image/jpeg'});
     if (navigator.canShare && navigator.canShare({files:[f]})) data.files = [f];
   }
-  if (navigator.share) return navigator.share(data).catch(e => { if (e.name !== 'AbortError') toast('Teilen nicht möglich: ' + e.message); });
+  const markShared = () => { k.geteilt = true; return kTx('readwrite', s => s.put(k)).catch(() => {}); };
+  if (navigator.share) return navigator.share(data).then(markShared).catch(e => { if (e.name !== 'AbortError') toast('Teilen nicht möglich: ' + e.message); });
   window.open('https://wa.me/?text=' + encodeURIComponent(data.text), '_blank');
-  return Promise.resolve();
+  return markShared();
 }
 
 let kForm = null;
 function kRender(){
   $('#kArt').innerHTML = ARTEN.map(a => `<button type="button" data-v="${a[0]}" class="${kForm.art === a[0] ? 'on' : ''}">${a[1]}</button>`).join('');
   $('#kSex').innerHTML = SEX.map(a => `<button type="button" data-v="${a[0]}" class="${kForm.sex === a[0] ? 'on' : ''}">${a[1]}</button>`).join('');
-  $('#kSave').disabled = !(kForm.art && kForm.sex);
+  $('#kSave').disabled = $('#kLater').disabled = !(kForm.art && kForm.sex);
+  $('#kSonstBox').hidden = kForm.art !== 'sonst';
+  $('#kFalleBox').hidden = !FALLE_ARTEN.includes(kForm.art);
   const t = new Date(kForm.ts).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
   const where = kForm.lat == null ? (kForm.locating ? 'Position wird ermittelt…' : 'ohne Position')
-    : [kForm.revier || 'außerhalb der Reviere', kForm.sitz ? `nächster Sitz ${kForm.sitz} (${kForm.sitzM} m)` : ''].filter(Boolean).join(' · ');
+    : [kForm.revier || 'außerhalb der Reviere', kForm.sitz ? `nächster Sitz ${kForm.sitz}${kForm.sitzM ? ` (${kForm.sitzM} m)` : ''}` : ''].filter(Boolean).join(' · ');
   $('#kMeta').textContent = `${t} Uhr · ${where}`;
 }
 function kSetPos(lat, lng){
@@ -102,6 +108,7 @@ $('#bKill').onclick = () => {
   stopPlacing();
   kForm = {ts: Date.now(), art:'', sex:'', photo:null, lat:null, lng:null, locating:true};
   $('#kPhotoBox').classList.remove('has'); $('#kImg').removeAttribute('src'); $('#kKg').value = '';
+  $('#kSonst').value = ''; $('#kFalle').checked = false; $('#kSave').textContent = 'Speichern & teilen'; $('#kLater').hidden = false;
   kRender(); openOv('#kill', true);
   const sel = selStand();
   if (!navigator.geolocation) { if (sel) kSetPos(sel.lat, sel.lng); else { kForm.locating = false; kRender(); } return; }
@@ -120,38 +127,63 @@ $('#kPhoto').onchange = async () => {
     $('#kImg').src = URL.createObjectURL(kForm.photo); $('#kPhotoBox').classList.add('has');
   } catch(e) { toast('Foto konnte nicht gelesen werden.'); }
 };
-$('#kSave').onclick = () => {
+function kBuild(){
   const kg = parseFloat($('#kKg').value.replace(',', '.'));
-  const k = {id:newId(), ts:kForm.ts, art:kForm.art, sex:kForm.sex, kg: isFinite(kg) && kg > 0 ? kg : null,
-    lat:kForm.lat, lng:kForm.lng, revier:kForm.revier || '', sitz:kForm.sitz || '', photo:kForm.photo};
+  return {id:kForm.id || newId(), ts:kForm.ts, art:kForm.art, sex:kForm.sex, kg: isFinite(kg) && kg > 0 ? kg : null,
+    sonst: kForm.art === 'sonst' ? $('#kSonst').value.trim().slice(0, 40) : '',
+    falle: FALLE_ARTEN.includes(kForm.art) && $('#kFalle').checked,
+    lat:kForm.lat, lng:kForm.lng, revier:kForm.revier || '', sitz:kForm.sitz || '', photo:kForm.photo, geteilt: !!kForm.geteilt};
+}
+$('#kSave').onclick = () => {
+  const k = kBuild();
   const shared = shareKill(k);   // zuerst teilen (Tipp-Ereignis), dann speichern
   kTx('readwrite', s => s.put(k)).then(() => { updateKillCount(); toast('Abschuss gespeichert.'); })
     .catch(e => toast('Speichern fehlgeschlagen: ' + e.message));
-  shared.finally(() => { openOv('#kill', false); kForm = null; });
+  shared.finally(() => { openOv('#kill', false); kForm = null; if (!$('#strecke').hidden) renderStrecke(); });
 };
+// Nur speichern: Entwurf auf diesem Gerät, später in der Strecke ergänzen und teilen
+$('#kLater').onclick = () => {
+  const k = kBuild();
+  kTx('readwrite', s => s.put(k)).then(() => { updateKillCount(); toast('Gespeichert – später in der Strecke ergänzen und teilen.', 3500); })
+    .catch(e => toast('Speichern fehlgeschlagen: ' + e.message));
+  openOv('#kill', false); kForm = null; if (!$('#strecke').hidden) renderStrecke();
+};
+function kEdit(k){
+  kForm = {id:k.id, ts:k.ts, art:k.art, sex:k.sex, photo:k.photo, lat:k.lat, lng:k.lng, revier:k.revier, sitz:k.sitz, sitzM:0, geteilt:k.geteilt, locating:false};
+  if ($('#kImg').src) URL.revokeObjectURL($('#kImg').src);
+  if (k.photo) { $('#kImg').src = URL.createObjectURL(k.photo); $('#kPhotoBox').classList.add('has'); }
+  else { $('#kImg').removeAttribute('src'); $('#kPhotoBox').classList.remove('has'); }
+  $('#kKg').value = k.kg ? String(k.kg).replace('.', ',') : ''; $('#kSonst').value = k.sonst || ''; $('#kFalle').checked = !!k.falle;
+  $('#kSave').textContent = 'Speichern & teilen'; $('#kLater').hidden = false;
+  kRender(); openOv('#kill', true);
+}
 
 let sUrls = [], sItems = [];
 async function renderStrecke(){
   sUrls.forEach(u => URL.revokeObjectURL(u)); sUrls = [];
   sItems = (await killsAll()).sort((a, b) => b.ts - a.ts);
   const sum = {};
-  for (const k of sItems) { const s = sum[k.art] || (sum[k.art] = {n:0, m:0, w:0}); s.n++; s[k.sex] = (s[k.sex] || 0) + 1; }
-  $('#sSum').textContent = Object.entries(sum).map(([a, s]) => `${artName(a)} ${s.n} (${s.m || 0} m, ${s.w || 0} w)`).join(' · ');
+  for (const k of sItems) { const n = artOf(k), s = sum[n] || (sum[n] = {n:0, m:0, w:0}); s.n++; s[k.sex] = (s[k.sex] || 0) + 1; }
+  $('#sSum').textContent = Object.entries(sum).map(([a, s]) => `${a} ${s.n} (${s.m || 0} m, ${s.w || 0} w)`).join(' · ');
   $('#sList').innerHTML = sItems.map((k, i) => {
     let img = '<div class="noimg"></div>';
     if (k.photo) { const u = URL.createObjectURL(k.photo); sUrls.push(u); img = `<img src="${u}" alt="">`; }
     const t = new Date(k.ts);
-    return `<div class="kitem">${img}<div class="i"><b>${esc(artName(k.art))}, ${esc(sexName(k.sex))}${k.kg ? ', ' + String(k.kg).replace('.', ',') + ' kg' : ''}</b>
+    return `<div class="kitem">${img}<div class="i"><b>${esc(artOf(k))}, ${esc(sexName(k.sex))}${k.kg ? ', ' + String(k.kg).replace('.', ',') + ' kg' : ''}${k.falle ? ' · Falle' : ''}</b>
+      ${k.geteilt ? '' : '<span class="jbad">noch nicht geteilt</span>'}${k.kg ? '' : ' <span class="jbad">Gewicht fehlt</span>'}
       ${t.toLocaleDateString('de-DE')} ${t.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'})} Uhr
       ${k.revier || k.sitz ? '<br>' + esc([k.revier, k.sitz ? 'Sitz ' + k.sitz : ''].filter(Boolean).join(' · ')) : ''}
-      <div class="acts"><button type="button" data-share="${i}">Teilen</button><button type="button" data-del="${i}">Löschen</button></div></div></div>`;
+      <div class="acts"><button type="button" data-edit="${i}">Bearbeiten</button><button type="button" data-share="${i}">Teilen</button><button type="button" data-del="${i}">Löschen</button></div></div></div>`;
   }).join('');
   $('#sList').querySelectorAll('[data-del]').forEach(b => armButton(b, 'Wirklich löschen?', async () => {
     await kTx('readwrite', s => s.delete(sItems[+b.dataset.del].id)); updateKillCount(); renderStrecke();
   }));
   prepZip();
 }
-$('#sList').addEventListener('click', e => { const b = e.target.closest('[data-share]'); if (b) shareKill(sItems[+b.dataset.share]); });
+$('#sList').addEventListener('click', e => {
+  const b = e.target.closest('[data-share]'); if (b) shareKill(sItems[+b.dataset.share]).then(() => renderStrecke());
+  const c = e.target.closest('[data-edit]'); if (c) kEdit(sItems[+c.dataset.edit]);
+});
 // Sicherung: ZIP mit Strecke.csv + fotos/ (ZIP ohne Kompression, ohne Bibliothek).
 // Wird beim Öffnen der Strecke vorbereitet, damit das Teilen direkt im Tipp starten kann (iOS).
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -187,7 +219,7 @@ async function prepZip(){
   try {
     const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
     const num = (v, d) => v == null ? '' : v.toFixed(d).replace('.', ',');
-    const rows = [['Datum', 'Uhrzeit', 'Tierart', 'Geschlecht', 'Gewicht kg', 'Revier', 'Sitz', 'Breite', 'Länge', 'Karte', 'Foto']];
+    const rows = [['Datum', 'Uhrzeit', 'Tierart', 'Geschlecht', 'Gewicht kg', 'Aus der Falle', 'Revier', 'Sitz', 'Breite', 'Länge', 'Karte', 'Foto']];
     const files = [], used = {};
     for (const k of [...sItems].reverse()) {
       const t = new Date(k.ts), day = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
@@ -197,8 +229,8 @@ async function prepZip(){
         foto = 'fotos/' + base + '_' + used[base] + '.jpg';
         files.push({name: foto, data: new Uint8Array(await k.photo.arrayBuffer())});
       }
-      rows.push([t.toLocaleDateString('de-DE'), t.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'}), artName(k.art), sexName(k.sex),
-        k.kg ? String(k.kg).replace('.', ',') : '', k.revier, k.sitz, num(k.lat, 5), num(k.lng, 5),
+      rows.push([t.toLocaleDateString('de-DE'), t.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'}), artOf(k), sexName(k.sex),
+        k.kg ? String(k.kg).replace('.', ',') : '', k.falle ? 'ja' : '', k.revier, k.sitz, num(k.lat, 5), num(k.lng, 5),
         k.lat != null ? `https://maps.google.com/?q=${k.lat.toFixed(5)},${k.lng.toFixed(5)}` : '', foto]);
     }
     const csv = '\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n');
