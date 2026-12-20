@@ -7,7 +7,7 @@ const FALLE_ARTEN = ['fuchs','dachs','marder','waschbaer','nutria'];   // hier f
 const SEX = [['m','männlich'],['w','weiblich']];
 const artName = k => (ARTEN.find(a => a[0] === k) || [k, k, k])[2];
 const artOf = k => k.art === 'sonst' && k.sonst ? k.sonst : artName(k.art);
-const sexName = k => (SEX.find(a => a[0] === k) || [k, k])[1];
+const sexName = k => (SEX.find(a => a[0] === k) || [k, ''])[1];
 let kdbP = null;
 function kdb(){
   return kdbP || (kdbP = new Promise((res, rej) => {
@@ -64,7 +64,7 @@ function nearestStand(p){
 function killText(k){
   const t = new Date(k.ts);
   const lines = [`Abschuss ${t.toLocaleDateString('de-DE')}`,
-    artOf(k) + ', ' + sexName(k.sex) + (k.kg ? `, ${String(k.kg).replace('.', ',')} kg` : '') + (k.falle ? ' (aus der Falle)' : '')];
+    [artOf(k), sexName(k.sex)].filter(Boolean).join(', ') + (k.kg ? `, ${String(k.kg).replace('.', ',')} kg` : '') + (k.falle ? ' (aus der Falle)' : '')];
   const where = [k.revier, k.sitz ? 'Sitz ' + k.sitz : ''].filter(Boolean).join(' · ');
   if (where) lines.push(where);
   if (k.lat != null) lines.push(`📍 https://maps.google.com/?q=${k.lat.toFixed(5)},${k.lng.toFixed(5)}`);
@@ -87,7 +87,7 @@ let kForm = null;
 function kRender(){
   $('#kArt').innerHTML = ARTEN.map(a => `<button type="button" data-v="${a[0]}" class="${kForm.art === a[0] ? 'on' : ''}">${a[1]}</button>`).join('');
   $('#kSex').innerHTML = SEX.map(a => `<button type="button" data-v="${a[0]}" class="${kForm.sex === a[0] ? 'on' : ''}">${a[1]}</button>`).join('');
-  $('#kSave').disabled = $('#kLater').disabled = !(kForm.art && kForm.sex);
+  $('#kSave').disabled = $('#kLater').disabled = !kForm.art;   // Geschlecht und Gewicht sind freiwillig
   $('#kSonstBox').hidden = kForm.art !== 'sonst';
   $('#kFalleBox').hidden = !FALLE_ARTEN.includes(kForm.art);
   const t = new Date(kForm.ts).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
@@ -118,7 +118,7 @@ $('#bKill').onclick = () => {
     {enableHighAccuracy:true, timeout:10000, maximumAge:60000});
 };
 $('#kArt').onclick = e => { const b = e.target.closest('button'); if (b) { kForm.art = b.dataset.v; kRender(); } };
-$('#kSex').onclick = e => { const b = e.target.closest('button'); if (b) { kForm.sex = b.dataset.v; kRender(); } };
+$('#kSex').onclick = e => { const b = e.target.closest('button'); if (b) { kForm.sex = kForm.sex === b.dataset.v ? '' : b.dataset.v; kRender(); } };
 $('#kPhoto').onchange = async () => {
   const f = $('#kPhoto').files[0]; $('#kPhoto').value = ''; if (!f) return;
   try {
@@ -163,13 +163,13 @@ async function renderStrecke(){
   sUrls.forEach(u => URL.revokeObjectURL(u)); sUrls = [];
   sItems = (await killsAll()).sort((a, b) => b.ts - a.ts);
   const sum = {};
-  for (const k of sItems) { const n = artOf(k), s = sum[n] || (sum[n] = {n:0, m:0, w:0}); s.n++; s[k.sex] = (s[k.sex] || 0) + 1; }
+  for (const k of sItems) { const n = artOf(k), s = sum[n] || (sum[n] = {n:0, m:0, w:0}); s.n++; if (k.sex) s[k.sex] = (s[k.sex] || 0) + 1; }
   $('#sSum').textContent = Object.entries(sum).map(([a, s]) => `${a} ${s.n} (${s.m || 0} m, ${s.w || 0} w)`).join(' · ');
   $('#sList').innerHTML = sItems.map((k, i) => {
     let img = '<div class="noimg"></div>';
     if (k.photo) { const u = URL.createObjectURL(k.photo); sUrls.push(u); img = `<img src="${u}" alt="">`; }
     const t = new Date(k.ts);
-    return `<div class="kitem">${img}<div class="i"><b>${esc(artOf(k))}, ${esc(sexName(k.sex))}${k.kg ? ', ' + String(k.kg).replace('.', ',') + ' kg' : ''}${k.falle ? ' · Falle' : ''}</b>
+    return `<div class="kitem">${img}<div class="i"><b>${esc(artOf(k))}${sexName(k.sex) ? ', ' + esc(sexName(k.sex)) : ''}${k.kg ? ', ' + String(k.kg).replace('.', ',') + ' kg' : ''}${k.falle ? ' · Falle' : ''}</b>
       ${k.geteilt ? '' : '<span class="jbad">noch nicht geteilt</span>'}${k.kg ? '' : ' <span class="jbad">Gewicht fehlt</span>'}
       ${t.toLocaleDateString('de-DE')} ${t.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'})} Uhr
       ${k.revier || k.sitz ? '<br>' + esc([k.revier, k.sitz ? 'Sitz ' + k.sitz : ''].filter(Boolean).join(' · ')) : ''}
