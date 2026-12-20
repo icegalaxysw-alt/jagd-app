@@ -21,11 +21,12 @@ $('#bExport').onclick = () => {
 $('#bImport').onclick = () => $('#file').click();
 $('#file').onchange = async () => {
   const f = $('#file').files[0]; if (!f) return; $('#file').value = '';
+  if (f.size > 3e6) return toast('Datei zu groß (max. 3 MB).');
   try {
     const gj = JSON.parse(await f.text());
     const feats = gj.type === 'FeatureCollection' ? gj.features : gj.type === 'Feature' ? [gj] : [{type:'Feature', geometry:gj, properties:{}}];
     const polys = feats.filter(x => x.geometry && /Polygon/.test(x.geometry.type));
-    const points = feats.filter(x => x.geometry && x.geometry.type === 'Point');
+    const points = feats.filter(x => x.geometry && x.geometry.type === 'Point' && isFinite(+x.geometry.coordinates[0]) && isFinite(+x.geometry.coordinates[1])).slice(0, 2000);
     if (polys.length) { // ersetzt vorhandene Reviere (vorher ggf. exportieren)
       revierGroup.clearLayers();
       for (const r of state.reviere) touch('revier', r, true);

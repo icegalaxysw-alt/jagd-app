@@ -21,7 +21,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js und ?v= bei den eigenen Dateien). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 37;
+const APP_VERSION = 38;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 // Das Handy bitten, die gespeicherten Daten (Strecke mit Fotos) nicht von sich aus zu löschen
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -152,11 +152,14 @@ $('#fLogin').onsubmit = async e => {
   else $('#lMsg').textContent = 'Bitte anmelden.';
 };
 
+// Lokale Kopien privater Daten (Abmelden, Kontowechsel)
+const purgeLocal = () => { try { [LS, 'revierteam.v1', KLS, 'drueckjagd.v1'].forEach(k => localStorage.removeItem(k)); } catch(e) {} };
+
 armButton($('#bLogout'), 'Wirklich abmelden?', async () => {
   const offen = pending() + KD.queue.length;
   if (offen && !confirmLogout) { confirmLogout = true; toast(`${offen} Änderung(en) noch nicht in der Cloud – nochmal „Abmelden“ zum Verwerfen.`, 4000); return; }
   try { await sb.auth.signOut({scope:'local'}); } catch(e) {}
-  try { localStorage.removeItem(LS); localStorage.removeItem('revierteam.v1'); localStorage.removeItem(KLS); } catch(e) {}
+  purgeLocal(); try { localStorage.removeItem('rw.user'); } catch(e) {}
   location.reload();
 });
 let confirmLogout = false;
@@ -164,6 +167,9 @@ let confirmLogout = false;
 if (sb) {
   sb.auth.onAuthStateChange((ev, s) => {
     session = s; showLogin(!s); setStatus();
+    if (s && s.user) {   // anderes Konto im selben Browser: lokale Kopien des vorherigen verwerfen
+      try { const u = localStorage.getItem('rw.user'); localStorage.setItem('rw.user', s.user.id); if (u && u !== s.user.id) { purgeLocal(); location.reload(); return; } } catch(e) {}
+    }
     if (s && (ev === 'INITIAL_SESSION' || ev === 'SIGNED_IN')) queueSync(300);
   });
 } else {

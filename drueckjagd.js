@@ -8,6 +8,7 @@ const {map, sb, toast, esc, armButton, newId} = RW;
 const $ = s => document.querySelector(s);
 
 const FARBEN = ['#ff9f1c', '#3da5ff', '#e84ad0', '#7ee04a', '#ffe135', '#ff5a4a'];
+const okFarbe = (c, d = "#ccc") => FARBEN.includes(c) ? c : d;   // nur bekannte Farben ins style-Attribut
 
 /* ---------- Speicher ---------- */
 const LS = 'drueckjagd.v1';
@@ -200,9 +201,9 @@ function drawMap(){
   group.clearLayers(); markers.clear();
   const d = data(); if (!d) return;
   const t = treiben();
-  if (t) for (const p of t.pfeile) arrow(p.pts, (rotte(d, p.rotte) || {}).farbe || '#fff', group);
+  if (t) for (const p of t.pfeile) arrow(p.pts, okFarbe((rotte(d, p.rotte) || {}).farbe, "#fff"), group);
   if (mode && mode.type === 'pfeil') {
-    arrow(mode.pts, (rotte(d, mode.rotte) || {}).farbe || '#fff', group);
+    arrow(mode.pts, okFarbe((rotte(d, mode.rotte) || {}).farbe, "#fff"), group);
     for (const p of mode.pts) L.circleMarker(p, {pmIgnore:true, interactive:false, radius:5, color:'#000', weight:1, fillColor:'#fff', fillOpacity:1}).addTo(group);
   }
   if (d.tp) L.marker(d.tp, {pmIgnore:true, interactive:false, icon:L.divIcon({className:'jtp', iconSize:[28,28], html:'★'})}).addTo(group);
@@ -260,7 +261,7 @@ function refresh(){ if (view) view(); }
 $('#jSheet').addEventListener('click', e => { e.stopPropagation(); if (e.target.id === 'jSheet' || e.target.closest('.x')) closeSheet(); });
 const on = (el, sel, ev, fn) => el.querySelectorAll(sel).forEach(x => x['on' + ev] = e => { e.preventDefault(); e.stopPropagation(); fn(x, e); });
 const onVal = (el, sel, fn) => el.querySelectorAll(sel).forEach(x => x.onchange = () => fn(x));
-const opts = (list, cur, empty) => `<option value="">${empty}</option>` + list.map(([v, t]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('');
+const opts = (list, cur, empty) => `<option value="">${empty}</option>` + list.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('');
 // Ohne Jagd führen alle Knöpfe zur Jagd-Seite
 const need = () => { if (data()) return true; showJagd(); toast('Zuerst eine Jagd anlegen.'); return false; };
 
@@ -268,7 +269,7 @@ function showJagd(){
   const d = data(), list = liveJagden();
   const feld = (k, label, type = 'text') => `<label>${label}<input data-f="${k}" type="${type}" maxlength="120"></label>`;
   const el = sheet('Jagd', showJagd, `
-    ${list.length > 1 ? `<label>Ausgewählte Jagd<select data-pick>${list.map(j => `<option value="${j.id}"${j.id === J.cur ? ' selected' : ''}>${esc(jTitle(j.data))}</option>`).join('')}</select></label>` : ''}
+    ${list.length > 1 ? `<label>Ausgewählte Jagd<select data-pick>${list.map(j => `<option value="${esc(j.id)}"${j.id === J.cur ? ' selected' : ''}>${esc(jTitle(j.data))}</option>`).join('')}</select></label>` : ''}
     <div class="seg"><button type="button" data-new>Neue Jagd</button>${d ? '<button type="button" data-copy>Als Vorlage kopieren</button>' : ''}</div>
     ${d ? `<label class="jchk"><input type="checkbox" data-people> Beim Kopieren Personen mitnehmen</label>
       ${feld('titel', 'Bezeichnung')}${feld('datum', 'Datum', 'date')}
@@ -304,7 +305,7 @@ function showStaende(){
   const d = data();
   const el = sheet(`Stände (${d.staende.length})`, showStaende, `
     <div class="seg"><button type="button" data-add>Auf Karte setzen</button><button type="button" data-own>Meine Sitze übernehmen</button></div>
-    ${sortNr(d.staende).map(s => { const p = shooterAt(d, s.id); return `<div class="titem" data-id="${s.id}"><div class="i"><b>${esc(standName(s))}</b>${p ? esc(p.name) : '<span class="jbad">nicht besetzt</span>'}${s.hinweis ? ` · ${esc(s.hinweis)}` : ''}</div></div>`; }).join('') || '<div class="hint">Noch keine Stände.</div>'}`);
+    ${sortNr(d.staende).map(s => { const p = shooterAt(d, s.id); return `<div class="titem" data-id="${esc(s.id)}"><div class="i"><b>${esc(standName(s))}</b>${p ? esc(p.name) : '<span class="jbad">nicht besetzt</span>'}${s.hinweis ? ` · ${esc(s.hinweis)}` : ''}</div></div>`; }).join('') || '<div class="hint">Noch keine Stände.</div>'}`);
   on(el, '[data-add]', 'click', () => startMode({type:'stand'}));
   on(el, '[data-own]', 'click', () => addStands(state.stands.map(s => ({lat:s.lat, lng:s.lng, name:s.name || '', hinweis:s.note || '', src:s.id}))));
   on(el, '[data-id]', 'click', x => showStand(x.dataset.id));
@@ -320,6 +321,7 @@ function addStands(list){
 $('#jFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
+  if (f.size > 3e6) return toast('Datei zu groß (max. 3 MB).');
   try {
     const gj = JSON.parse(await f.text());
     addStands((gj.features || []).filter(x => x.geometry && x.geometry.type === 'Point').map(x => ({
@@ -365,7 +367,7 @@ function showTeilnehmer(){
   const nr = p => (d.staende.find(s => s.id === p.stand) || {}).nr || 0;
   const staende = (p, cur, leer) => `<select class="grow" data-s>${opts(sortNr(d.staende).map(s => { const o = shooterAt(d, s.id); return [s.id, `Stand ${s.nr}${o && o.id !== p.id ? ' · ' + o.name : ''}`]; }), cur, leer)}</select>`;
   const rotten = (cur, leer) => `<select class="grow" data-r>${opts(d.rotten.map(r => [r.id, r.name]), cur, leer)}</select>`;
-  const person = (p, rolle) => `<div class="jp" data-id="${p.id}">
+  const person = (p, rolle) => `<div class="jp" data-id="${esc(p.id)}">
     <div class="jrow"><input class="grow${rolle === 'schuetzen' && !p.stand ? ' jbad' : ''}" data-name maxlength="60" autocomplete="off" aria-label="Name">
       <button type="button" class="del" data-rm aria-label="Entfernen">×</button></div>
     <div class="seg">${ROLLEN.map(([k, t]) => `<button type="button" data-rolle="${k}"${k === rolle ? ' class="on"' : ''}>${t}</button>`).join('')}</div>
@@ -384,8 +386,8 @@ function showTeilnehmer(){
     ${sortName(d.schuetzen).sort((a, b) => nr(a) - nr(b)).map(p => person(p, 'schuetzen')).join('')}
     <div class="jh">Treiber (${d.treiber.length})</div>
     ${ohneRotte.length ? `<div class="jbad">Ohne Rotte (${ohneRotte.length})</div>${ohneRotte.map(p => person(p, 'treiber')).join('')}` : ''}
-    ${d.rotten.map(r => { const m = members(d, r.id); return `<div class="mitgl sp" data-rot="${r.id}">
-      <div class="jrow"><span class="jdot" style="background:${r.farbe}"></span><input class="grow" data-rn maxlength="40">
+    ${d.rotten.map(r => { const m = members(d, r.id); return `<div class="mitgl sp" data-rot="${esc(r.id)}">
+      <div class="jrow"><span class="jdot" style="background:${okFarbe(r.farbe)}"></span><input class="grow" data-rn maxlength="40">
         <button type="button" class="del" data-rrm>Auflösen</button></div>
       <div class="hint">${m.length} Treiber · ${m.filter(t => t.hund).length} Hunde</div>
       <label>Rottenführer<select data-f>${opts(m.map(t => [t.id, t.name]), r.fuehrer, m.length ? '– wählen –' : 'noch keine Treiber')}</select></label>
@@ -404,7 +406,7 @@ function showTeilnehmer(){
     // ohne Neuzeichnen, damit der nächste Tipp nicht ins Leere geht
     else if (name && name !== alt) {
       mutate(d => alle(d).find(p => p.id === id).name = name, false);
-      el.querySelectorAll(`option[value="${id}"]`).forEach(o => o.textContent = name); x.value = name;
+      el.querySelectorAll(`option[value="${CSS.escape(String(id))}"]`).forEach(o => o.textContent = name); x.value = name;
       return;
     }
     x.value = alt;
@@ -453,14 +455,14 @@ function showTreiben(){
   if (!need()) return;
   const d = data(), t = treiben();
   const el = sheet('Treiben', showTreiben, `
-    <div class="seg">${d.treiben.map(x => `<button type="button" data-t="${x.id}" class="${x === t ? 'on' : ''}">${esc(x.name)}</button>`).join('')}
+    <div class="seg">${d.treiben.map(x => `<button type="button" data-t="${esc(x.id)}" class="${x === t ? 'on' : ''}">${esc(x.name)}</button>`).join('')}
       <button type="button" data-newt>+ Treiben</button></div>
     ${t ? `<label>Name<input data-f="name" maxlength="40"></label>
       <div class="jrow"><label class="grow">Beginn<input data-f="start" type="time"></label><label class="grow">Ende<input data-f="ende" type="time"></label></div>
       <div class="jh">Pfeile je Rotte</div>
-      ${d.rotten.map(r => `<div class="mitgl sp" data-rot="${r.id}"><div class="jrow"><span class="jdot" style="background:${r.farbe}"></span><span class="grow">${esc(r.name)}</span>
+      ${d.rotten.map(r => `<div class="mitgl sp" data-rot="${esc(r.id)}"><div class="jrow"><span class="jdot" style="background:${okFarbe(r.farbe)}"></span><span class="grow">${esc(r.name)}</span>
           <button type="button" class="del" data-draw>Pfeil zeichnen</button></div>
-        ${t.pfeile.filter(p => p.rotte === r.id).map((p, i) => `<div class="row" data-p="${p.id}"><span class="ha">Pfeil ${i + 1}</span><button type="button" class="del" data-rm>Löschen</button></div>`).join('')}</div>`).join('')
+        ${t.pfeile.filter(p => p.rotte === r.id).map((p, i) => `<div class="row" data-p="${esc(p.id)}"><span class="ha">Pfeil ${i + 1}</span><button type="button" class="del" data-rm>Löschen</button></div>`).join('')}</div>`).join('')
         || '<div class="hint">Zuerst unter „Teilnehmer“ eine Rotte anlegen.</div>'}
       <div class="row"><span></span><button type="button" class="del" data-rmt>Treiben löschen</button></div>` : '<div class="hint">Noch kein Treiben angelegt.</div>'}`);
   on(el, '[data-newt]', 'click', () => { const id = newId(); J.treiben = id; mutate(d => d.treiben.push({id, name:`Treiben ${d.treiben.length + 1}`, start:'', ende:'', pfeile:[]})); });
@@ -508,7 +510,7 @@ function showKontrolle(){
   const d = data(), offen = d.schuetzen.filter(offenBei).length;
   const el = sheet('Kontrolle', showKontrolle, `
     <div class="${offen ? 'jbad' : 'hint'}">${d.schuetzen.length ? offen ? `Bei ${offen} von ${d.schuetzen.length} Schützen fehlt noch etwas` : 'Alle Schützen vollständig' : 'Noch keine Schützen.'}</div>
-    ${nachStand(d).map(({p, nr}) => `<div class="mitgl sp" data-id="${p.id}"><b>${nr < 999 ? `Nr.${nr} ` : ''}${esc(p.name)}</b>
+    ${nachStand(d).map(({p, nr}) => `<div class="mitgl sp" data-id="${esc(p.id)}"><b>${nr < 999 ? `Nr.${nr} ` : ''}${esc(p.name)}</b>
       <div class="jrow jpruef">${PRUEF.map(([k, t]) => `<label class="jchk"><input type="checkbox" data-k="${k}"${p[k] ? ' checked' : ''}> ${t}</label>`).join('')}</div>
       <div class="jrow jpruef"><label class="jchk"><input type="checkbox" data-k="lotto"${p.lotto ? ' checked' : ''}> Kreaturenlotto</label><input class="grow" data-t="lottonr" placeholder="Nummer" maxlength="20" value="${esc(p.lottonr || '')}"></div>
       <div class="jrow jpruef"><label class="jchk"><input type="checkbox" data-k="kosten"${p.kosten ? ' checked' : ''}> Jagdbetriebskosten</label><input class="grow" data-t="betrag" placeholder="Betrag in €" inputmode="decimal" maxlength="20" value="${esc(p.betrag || '')}"></div></div>`).join('')}
@@ -674,7 +676,7 @@ function showPrint(leiter){
   }
   d.treiben.forEach((t, i) => t.pfeile.forEach(p => {
     const r = rotte(d, p.rotte);
-    printArrow(pMap, p.pts, STRICHE[i % STRICHE.length], (r && r.farbe) || '#ff9f1c');
+    printArrow(pMap, p.pts, STRICHE[i % STRICHE.length], okFarbe(r && r.farbe, "#ff9f1c"));
     printLabel(pMap, p.pts, [...(d.treiben.length > 1 || !r ? [t.name] : []), ...(r ? umbruch(r.name) : [])], belegt);
   }));
   besetzt.forEach((s, i) => L.marker(pMap.containerPointToLatLng([punkte[i].x, punkte[i].y]), {interactive:false, pmIgnore:true, zIndexOffset:1000,

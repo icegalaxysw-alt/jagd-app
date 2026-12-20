@@ -327,11 +327,12 @@ $('#tFile').onchange = async () => {
   const file = $('#tFile').files[0]; $('#tFile').value = ''; if (!file) return;
   try {
     if (liveEinr().length) return toast('Es sind schon Einrichtungen vorhanden – nichts geladen.');
+    if (file.size > 3e6) return toast('Datei zu groß (max. 3 MB).');
     const fs = JSON.parse(await file.text()).features;
-    const pts = fs.filter(f => f.geometry.type === 'Point');
+    const pts = fs.filter(f => f.geometry && f.geometry.type === 'Point' && isFinite(+f.geometry.coordinates[0]) && isFinite(+f.geometry.coordinates[1])).slice(0, 2000);
     const key = p => p.name + '|' + p.type, total = {}, used = {};
     pts.forEach(f => { total[key(f.properties)] = (total[key(f.properties)] || 0) + 1; });
-    for (const f of fs.filter(f => /Polygon$/.test(f.geometry.type)))
+    for (const f of fs.filter(f => f.geometry && /Polygon$/.test(f.geometry.type)).slice(0, 50))
       change('revierflaechen', newId(), {name:f.properties.name || 'Revier', geom:f.geometry}, true);
     for (const f of pts) {
       const p = f.properties, k = key(p);
