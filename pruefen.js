@@ -62,5 +62,13 @@ if (alle.size !== 1) bad(`Versionen uneinheitlich: index.html ${[...new Set(vHtm
 const sw = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8');
 for (const f of files) if (!sw.includes(`'./${f}?v='`)) bad(`sw.js kennt ${f} nicht`);
 
-console.log(fehler ? `\n${fehler} Fehler.` : `OK: ${files.length} Dateien, Version ${[...alle][0]}, keine Fehler.`);
+// 5) Jede Version braucht einen Eintrag in UPDATES (app.js). Sieht der Nutzer nichts von der Änderung,
+//    die Versionsnummer stattdessen bewusst hier eintragen.
+const OHNE_UPDATE = [];
+const liste = (src['app.js'].match(/const UPDATES = \[([\s\S]*?)\r?\n\];/) || [])[1];
+if (liste === undefined) bad('UPDATES in app.js nicht gefunden');
+else if (!new RegExp(`\\{\\s*v:\\s*${vApp}\\b`).test(liste) && !OHNE_UPDATE.includes(Number(vApp)))
+  bad(`Kein Eintrag für Version ${vApp} in UPDATES (app.js). Ergänzen oder, falls nichts sichtbar ist, in OHNE_UPDATE (pruefen.js) eintragen.`);
+
+console.log(fehler ?`\n${fehler} Fehler.` : `OK: ${files.length} Dateien, Version ${[...alle][0]}, keine Fehler.`);
 process.exit(fehler ? 1 : 0);
