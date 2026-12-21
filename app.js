@@ -18,10 +18,30 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
   return `<line x1="${38 + r1 * Math.sin(a)}" y1="${38 - r1 * Math.cos(a)}" x2="${38 + 36 * Math.sin(a)}" y2="${38 - 36 * Math.cos(a)}" stroke="var(--accent)" stroke-width="${i % 8 ? 1 : 2}" opacity="${i % 2 ? .45 : .9}"/>`;
 }).join('');
 
+/* ---------- Updates: Neuerungen für die Nutzer ---------- */
+// Bei jeder Veröffentlichung mit sichtbarer Neuerung oben ergänzen: {v:46, datum:'21.12.2026', text:'…'} (keine Namen, Repo ist öffentlich)
+const UPDATES = [
+  {v:46, datum:'21.12.2026', text:'Neu: Unten rechts auf „Regenkarte“ tippen öffnet die Regenvorschau (Windy) für die Region. Daneben steht, ob Nebel zu erwarten ist.'}
+];
+function updatesPunkt(){
+  let gelesen = 0; try { gelesen = +localStorage.getItem('rw.updates') || 0; } catch(e) {}
+  const neu = UPDATES.length > 0 && UPDATES[0].v > gelesen;
+  document.querySelectorAll('#bUpdates .dot, #bMore .dot').forEach(d => d.hidden = !neu);
+}
+$('#bMore').insertAdjacentHTML('beforeend', '<i class="dot" hidden></i>');
+$('#bUpdates').onclick = () => {
+  showMenu(false);
+  $('#updList').innerHTML = UPDATES.map(u => `<h3>${u.datum}</h3><p>${u.text}</p>`).join('') || '<p>Noch keine Neuigkeiten.</p>';
+  $('#updates').showModal();
+  if (UPDATES.length) try { localStorage.setItem('rw.updates', UPDATES[0].v); } catch(e) {}
+  updatesPunkt();
+};
+updatesPunkt();
+
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js und ?v= bei den eigenen Dateien). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 45;
+const APP_VERSION = 46;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 // Das Handy bitten, die gespeicherten Daten (Strecke mit Fotos) nicht von sich aus zu löschen
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

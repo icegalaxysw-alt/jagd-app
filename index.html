@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.tile.opentopomap.org https://server.arcgisonline.com https://cdnjs.cloudflare.com https://unpkg.com; connect-src 'self' data: blob: https://cwbxqfkunnedsokdgwli.supabase.co https://api.open-meteo.com https://api.brightsky.dev https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.tile.opentopomap.org https://server.arcgisonline.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://embed.windy.com; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.tile.opentopomap.org https://server.arcgisonline.com https://cdnjs.cloudflare.com https://unpkg.com; connect-src 'self' data: blob: https://cwbxqfkunnedsokdgwli.supabase.co https://api.open-meteo.com https://api.brightsky.dev https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.tile.opentopomap.org https://server.arcgisonline.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#1d2a1f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css" integrity="sha384-nfYqa/3Xh7kCl9/bO8fCcmqGuhuVWAle+CQgdE/LdgaQiO6fSkKh8C0fLdCVrrQJ" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=45">
+<link rel="stylesheet" href="app.css?v=46">
 </head>
 <body>
 <div id="map"></div>
@@ -41,12 +41,22 @@
   <button id="bOffline" role="menuitem">Revier offline speichern <small id="offState">Satellit</small></button>
   <label class="mi"><input type="checkbox" id="cCones" checked>Witterungskegel</label>
   <label class="mi"><input type="checkbox" id="cParts" checked>Windpfeile</label>
+  <button id="bUpdates" role="menuitem">Updates <i class="dot" hidden></i></button>
   <button id="bNight" role="menuitem">Nachtmodus <small id="nightState">aus</small></button>
   <hr>
   <button id="bClear" role="menuitem" class="red">Alle Reviere löschen</button>
   <button id="bLogout" role="menuitem">Abmelden</button>
   <div id="ver"></div>
 </div>
+<dialog id="updates" aria-labelledby="updTitle">
+  <h2 id="updTitle">Updates</h2>
+  <div id="updList"></div>
+  <form method="dialog"><button>Schließen</button></form>
+</dialog>
+<dialog id="rainBox" aria-label="Regenkarte">
+  <form method="dialog"><span>Regenkarte von Windy.com</span><button>Schließen</button></form>
+  <iframe id="rainFrame" title="Regenkarte" referrerpolicy="origin" sandbox="allow-scripts allow-same-origin allow-popups"></iframe>
+</dialog>
 <button id="bLocate" class="fab" title="Mein Standort" aria-label="Mein Standort"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
 
 <div id="login" hidden>
@@ -84,6 +94,7 @@
   </div>
   <div id="strip"></div>
   <div id="wxSum"></div>
+  <div id="layers"><span id="layerHint"></span><button id="bRain" type="button">Regenkarte</button></div>
   <div id="fetched"></div>
 </div>
 
@@ -133,14 +144,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.js" integrity="sha384-7CTDkMmRSjHvjl8ftuwzLq/ogrEnsuNoi3825eH06KuMNWWwcfaNIHol5+I3EAzO" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
-<script src="basis.js?v=45"></script>
-<script src="karte.js?v=45"></script>
-<script src="wetter.js?v=45"></script>
-<script src="werkzeuge.js?v=45"></script>
-<script src="strecke.js?v=45"></script>
-<script src="kirr.js?v=45"></script>
-<script src="app.js?v=45"></script>
-<script src="aufgaben.js?v=45"></script>
-<script src="drueckjagd.js?v=45"></script>
+<script src="basis.js?v=46"></script>
+<script src="karte.js?v=46"></script>
+<script src="wetter.js?v=46"></script>
+<script src="werkzeuge.js?v=46"></script>
+<script src="strecke.js?v=46"></script>
+<script src="kirr.js?v=46"></script>
+<script src="app.js?v=46"></script>
+<script src="aufgaben.js?v=46"></script>
+<script src="drueckjagd.js?v=46"></script>
 </body>
 </html>

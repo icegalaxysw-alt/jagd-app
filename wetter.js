@@ -35,7 +35,7 @@ async function fetchWind(force){
   const url = 'https://api.open-meteo.com/v1/forecast'
     + '?latitude=' + pts.map(p => p.lat.toFixed(4)).join(',')
     + '&longitude=' + pts.map(p => p.lng.toFixed(4)).join(',')
-    + `&current=${vars}&hourly=${vars},temperature_2m,precipitation,precipitation_probability,weather_code,is_day&forecast_days=3&timeformat=unixtime&timezone=auto&wind_speed_unit=kmh`;
+    + `&current=${vars}&hourly=${vars},temperature_2m,precipitation,precipitation_probability,weather_code,is_day,visibility,relative_humidity_2m,dew_point_2m&forecast_days=3&timeformat=unixtime&timezone=auto&wind_speed_unit=kmh`;
   $('#bRefresh').disabled = true;
   try {
     const r = await fetch(url);
@@ -48,7 +48,7 @@ async function fetchWind(force){
       at: Date.now(), pts, times, start,
       cur: j.map(x => ({s:x.current.wind_speed_10m, d:x.current.wind_direction_10m, g:x.current.wind_gusts_10m})),
       h: j.map(x => ({s:x.hourly.wind_speed_10m, d:x.hourly.wind_direction_10m, g:x.hourly.wind_gusts_10m})),
-      wx: j.map(x => ({t:x.hourly.temperature_2m, p:x.hourly.precipitation, pp:x.hourly.precipitation_probability, c:x.hourly.weather_code, day:x.hourly.is_day}))
+      wx: j.map(x => ({t:x.hourly.temperature_2m, p:x.hourly.precipitation, pp:x.hourly.precipitation_probability, c:x.hourly.weather_code, day:x.hourly.is_day, vis:x.hourly.visibility, rh:x.hourly.relative_humidity_2m, dew:x.hourly.dew_point_2m, ws:x.hourly.wind_speed_10m}))
     };
     lastBoundsKey = key;
     const max = Math.min(48, times.length - start - 1);
@@ -92,7 +92,7 @@ function weights(lat, lng){
 }
 function buildField(){
   field = wind.pts.map((p, i) => Object.assign({lat:p.lat, lng:p.lng}, toUV(pointVals(i, tIdx))));
-  updateInfo(); drawCones();
+  updateInfo(); drawCones(); showHint();
   for (const p of parts) p.k = 0; // Partikel neu abtasten
 }
 function sample(lat, lng){
@@ -205,6 +205,39 @@ $('#slider').oninput = () => { tIdx = +$('#slider').value; if (wind) { buildFiel
 $('#bRefresh').onclick = () => fetchWind(true);
 map.on('moveend', () => { queueWind(1200); if (wind) updateInfo(); });
 setInterval(() => fetchWind(true), 30 * 60e3);
+
+/* ---------- Nebel nur als Text (gleiche Abfrage wie Wind, Mitte des Reviers bzw. gewählter Sitz) ---------- */
+// 0 = keiner, 1 = möglich, 2 = wahrscheinlich
+function fogLevel(x, k){
+  const vis = x.vis && x.vis[k], rh = x.rh[k], wd = x.ws[k], spread = x.t[k] - x.dew[k], code = x.c[k];
+  if (code === 45 || code === 48 || (vis != null && vis < 1000) || (rh >= 97 && wd < 8)) return 2;
+  if ((vis != null && vis < 4000) || (rh >= 94 && spread <= 1 && wd < 12)) return 1;
+  return 0;
+}
+function fogText(){
+  if (!wind || !wind.wx || !wind.wx[0].rh) return '';
+  const c = focusLL(), w = weights(c.lat, c.lng), x = wind.wx[w.indexOf(Math.max(...w))];
+  const von = wind.start + tIdx, bis = Math.min(von + 12, wind.times.length - 1);
+  for (let k = von; k <= bis; k++){
+    const l = fogLevel(x, k);
+    if (!l) continue;
+    const wann = k === von ? '' : ' ab ' + new Date(wind.times[k] * 1000).getHours() + ' Uhr';
+    return (l === 2 ? 'Nebel wahrscheinlich' : 'Nebel möglich') + wann;
+  }
+  return 'Kein Nebel in den nächsten 12 h';
+}
+function showHint(){ $('#layerHint').textContent = fogText(); }
+
+/* ---------- Regenkarte: eingebettete Karte von Windy, eigenes Fenster mit eigenem Zeitregler ---------- */
+// Übertragen wird nur die auf rund 1 km gerundete Mitte des Reviers.
+$('#bRain').onclick = () => {
+  if (!navigator.onLine) return toast('Die Regenkarte braucht Internet.');
+  const c = centerLL(), lat = c.lat.toFixed(2), lon = c.lng.toFixed(2);
+  $('#rainFrame').src = 'https://embed.windy.com/embed2.html?lat=' + lat + '&lon=' + lon + '&detailLat=' + lat + '&detailLon=' + lon +
+    '&zoom=8&level=surface&overlay=rain&product=ecmwf&marker=true&calendar=now&type=map&location=coordinates&metricWind=km%2Fh&metricTemp=%C2%B0C';
+  $('#rainBox').showModal();
+};
+$('#rainBox').addEventListener('close', () => { $('#rainFrame').src = 'about:blank'; });
 
 /* ---------- Animierte Windpfeile ---------- */
 const pane = map.createPane('windPane');
