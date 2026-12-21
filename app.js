@@ -21,6 +21,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- Updates: Neuerungen für die Nutzer ---------- */
 // Bei jeder Veröffentlichung mit sichtbarer Neuerung oben ergänzen: {v:46, datum:'21.12.2026', text:'…'} (keine Namen, Repo ist öffentlich)
 const UPDATES = [
+  {v:47, datum:'21.12.2026', text:'Das Windfeld unten ist jetzt niedriger, dadurch siehst du mehr von der Karte.'},
   {v:46, datum:'21.12.2026', text:'Neu: Unten rechts auf „Regenkarte“ tippen öffnet die Regenvorschau (Windy) für die Region. Daneben steht, ob Nebel zu erwarten ist.'}
 ];
 function updatesPunkt(){
@@ -41,7 +42,7 @@ updatesPunkt();
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js und ?v= bei den eigenen Dateien). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 46;
+const APP_VERSION = 47;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 // Das Handy bitten, die gespeicherten Daten (Strecke mit Fotos) nicht von sich aus zu löschen
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
