@@ -20,20 +20,22 @@ HEADERS = {
     "Authorization": f"Bearer {SERVICE_KEY}",
 }
 
-# Grobe Zuordnung SpeciesNet-Klasse (enthaelt meist den lateinischen Namen) -> Wildart.
+# Grobe Zuordnung SpeciesNet-Klasse -> Wildart. SpeciesNet trennt die Taxonomie mit Semikolon
+# (z.B. "...;mammalia;carnivora;mustelidae;meles;meles;eurasian badger"), deshalb hier ebenfalls
+# Semikolon statt Leerzeichen bei zweiteiligen lateinischen Namen.
 # Nach den ersten echten Fotos anhand von wildkamera-ki/rohdaten-beispiele.json nachschaerfen.
 ARTEN = [
     ("capreolus", "Reh"),
-    ("sus scrofa", "Schwarzwild"),
-    ("cervus elaphus", "Rotwild"),
-    ("dama dama", "Damwild"),
+    ("sus;scrofa", "Schwarzwild"),
+    ("cervus;elaphus", "Rotwild"),
+    ("dama;dama", "Damwild"),
     ("vulpes", "Fuchs"),
-    ("meles meles", "Dachs"),
+    ("meles;meles", "Dachs"),
     ("martes", "Marder"),
     ("nyctereutes", "Marderhund"),
-    ("procyon lotor", "Waschbär"),
+    ("procyon;lotor", "Waschbär"),
     ("lepus", "Hase"),
-    ("homo sapiens", "Mensch"),
+    ("homo;sapiens", "Mensch"),
     ("vehicle", "Fahrzeug"),
 ]
 
