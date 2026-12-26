@@ -15,8 +15,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # Neue Fotos aus dem Kamera-Postfach holen. Klappt das nicht, laeuft die Erkennung trotzdem
+      # weiter; der Lauf wird am Ende aber als fehlgeschlagen angezeigt.
+      - run: |
+          python -m venv "$RUNNER_TEMP/einlass"
+          "$RUNNER_TEMP/einlass/bin/pip" install -q rapidocr==3.10.1 onnxruntime==1.32.0
+          "$RUNNER_TEMP/einlass/bin/python" wildkamera-ki/foto_einlass.py
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          IMAP_USER: ${{ secrets.IMAP_USER }}
+          IMAP_PASSWORT: ${{ secrets.IMAP_PASSWORT }}
       - run: pip install speciesnet
-      - run: python wildkamera-ki/wildart_erkennung.py
+        if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() }}
+        run: python wildkamera-ki/wildart_erkennung.py
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
