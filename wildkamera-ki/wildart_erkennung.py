@@ -35,6 +35,7 @@ ARTEN = [
     ("nyctereutes", "Marderhund"),
     ("procyon;lotor", "Waschbär"),
     ("lepus", "Hase"),
+    ("leporidae", "Hase"),
     ("homo;sapiens", "Mensch"),
     ("vehicle", "Fahrzeug"),
 ]
@@ -95,9 +96,12 @@ def main():
             return
 
         predictions_json = os.path.join(tmp, "predictions.json")
+        # --country DEU: Geofencing, damit nur in Deutschland vorkommende Arten infrage kommen
+        # (ohne das wurde z.B. Reh oft als amerikanischer Weisswedelhirsch erkannt).
         subprocess.run(
             [sys.executable, "-m", "speciesnet.scripts.run_model",
-             "--folders", tmp, "--predictions_json", predictions_json],
+             "--folders", tmp, "--predictions_json", predictions_json,
+             "--country", "DEU"],
             check=True,
         )
 
@@ -113,7 +117,8 @@ def main():
             klasse = None
             if detections:
                 klasse = detections[0].get("processed_classification", {}).get("class")
-            wildart = wildart_aus_klasse(klasse)
+            # Keine Erkennung (weder Tier noch Mensch/Fahrzeug) = Fehlausloeser (Wind, Aeste, ...).
+            wildart = "Fehlauslöser" if not detections else wildart_aus_klasse(klasse)
             api_patch(f"/rest/v1/kamera_fotos?id=eq.{foto_id}", {"wildart": wildart})
             print(f"{foto_id}: {klasse!r} -> {wildart}")
 

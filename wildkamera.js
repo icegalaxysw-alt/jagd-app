@@ -200,6 +200,7 @@ async function fotoUrls(paths){
     } catch(e) { console.warn('Wildkamera Fotos', e); }
   }
 }
+const WILDARTEN = ['Reh', 'Rotwild', 'Damwild', 'Schwarzwild', 'Fuchs', 'Dachs', 'Marder', 'Marderhund', 'Waschbär', 'Hase', 'Mensch', 'Fahrzeug', 'Fehlauslöser'];
 async function renderFotos(){
   const list = WK.kamera_fotos.slice().sort((a, b) => (b.aufnahme_zeit || '').localeCompare(a.aufnahme_zeit || ''));
   await fotoUrls(list.map(f => f.foto_pfad));
@@ -208,10 +209,14 @@ async function renderFotos(){
     const img = url ? `<img class="foto" src="${esc(url)}" alt="">` : '<div class="foto"></div>';
     const opts = ['<option value="">– nicht zugeordnet –</option>'].concat(liveStandorte().map(s =>
       `<option value="${esc(s.id)}"${s.id === f.kamera_standort_id ? ' selected' : ''}>${esc(s.name || 'ohne Namen')}</option>`));
+    const wopts = ['<option value="">– Wildart wählen/korrigieren –</option>'].concat(WILDARTEN.map(w =>
+      `<option value="${esc(w)}"${w === f.wildart ? ' selected' : ''}>${esc(w)}</option>`));
     return `<div class="kitem">${img}<div class="i"><b>${esc(fmtZeit(f.aufnahme_zeit))}</b>${f.wildart ? ' · ' + esc(f.wildart) : ''}
-      <select data-id="${esc(f.id)}">${opts.join('')}</select></div></div>`;
+      <select class="wkStandort" data-id="${esc(f.id)}">${opts.join('')}</select>
+      <select class="wkWildart" data-id="${esc(f.id)}">${wopts.join('')}</select></div></div>`;
   }).join('') || '<div class="hint">Noch keine Fotos.</div>';
-  $('#wkFList').querySelectorAll('select').forEach(sel => sel.onchange = () => wkChange('kamera_fotos', sel.dataset.id, {kamera_standort_id:sel.value || null}));
+  $('#wkFList').querySelectorAll('select.wkStandort').forEach(sel => sel.onchange = () => wkChange('kamera_fotos', sel.dataset.id, {kamera_standort_id:sel.value || null}));
+  $('#wkFList').querySelectorAll('select.wkWildart').forEach(sel => sel.onchange = () => wkChange('kamera_fotos', sel.dataset.id, {wildart:sel.value || null}));
 }
 $('#wkFotos [data-close]').onclick = () => { $('#wkFotos').hidden = true; };
 
