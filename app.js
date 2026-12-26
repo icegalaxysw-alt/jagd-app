@@ -42,7 +42,7 @@ updatesPunkt();
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js und ?v= bei den eigenen Dateien). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 47;
+const APP_VERSION = 48;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 // Das Handy bitten, die gespeicherten Daten (Strecke mit Fotos) nicht von sich aus zu löschen
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -174,7 +174,7 @@ $('#fLogin').onsubmit = async e => {
 };
 
 // Lokale Kopien privater Daten (Abmelden, Kontowechsel)
-const purgeLocal = () => { try { [LS, 'revierteam.v1', KLS, 'drueckjagd.v1'].forEach(k => localStorage.removeItem(k)); } catch(e) {} };
+const purgeLocal = () => { try { [LS, 'revierteam.v1', KLS, 'drueckjagd.v1', 'wildkamera.v1'].forEach(k => localStorage.removeItem(k)); } catch(e) {} };
 
 armButton($('#bLogout'), 'Wirklich abmelden?', async () => {
   const offen = pending() + KD.queue.length;
