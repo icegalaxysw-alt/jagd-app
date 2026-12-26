@@ -1,0 +1,22 @@
+# Ordnet neue Wildkamera-Fotos per SpeciesNet einer Wildart zu, siehe PLAN-Wildkamera.md
+# und wildkamera-ki/wildart_erkennung.py. Braucht die Repo-Secrets SUPABASE_URL und
+# SUPABASE_SERVICE_KEY (Einstellungen -> Secrets and variables -> Actions).
+name: Wildart erkennen
+on:
+  schedule:
+    - cron: '13 */2 * * *'
+  workflow_dispatch:
+jobs:
+  erkennen:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install speciesnet
+      - run: python wildkamera-ki/wildart_erkennung.py
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
