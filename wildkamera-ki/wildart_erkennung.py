@@ -27,7 +27,6 @@ HEADERS = {
 ARTEN = [
     ("capreolus", "Reh"),
     ("sus;scrofa", "Schwarzwild"),
-    ("cervus;elaphus", "Rotwild"),
     ("dama;dama", "Damwild"),
     ("vulpes", "Fuchs"),
     ("meles;meles", "Dachs"),
@@ -66,12 +65,55 @@ def lade_foto(foto_pfad, ziel):
         f.write(r.read())
 
 
-def wildart_aus_klasse(klasse):
-    k = (klasse or "").lower()
+# Im Revier gibt es von den Hirschartigen nur Reh und Damwild. SpeciesNet nennt trotz --country DEU
+# manchmal fremde Hirsche (seine Laenderliste erlaubt z.B. den Maultierhirsch in Deutschland) oder nur
+# die Familie "cervidae". Dann entscheiden die Einzelwerte fuer Reh und Damwild.
+REH_ODER_DAM = "Reh- oder Damwild"
+MIN_WERT = 0.25  # so sicher muss SpeciesNet bei Reh bzw. Damwild mindestens sein ...
+MIN_ABSTAND = 3  # ... und so viel Mal sicherer als bei der anderen Art
+
+
+def reh_oder_damwild(erkennung):
+    roh = erkennung.get("raw_classifications") or {}
+    reh = dam = 0.0
+    for klasse, wert in zip(roh.get("classes", []), roh.get("scores", [])):
+        if ";capreolus;" in klasse:
+            reh += wert
+        elif ";dama;" in klasse:
+            dam += wert
+    if reh >= MIN_WERT and reh >= MIN_ABSTAND * dam:
+        return "Reh"
+    if dam >= MIN_WERT and dam >= MIN_ABSTAND * reh:
+        return "Damwild"
+    return None
+
+
+def wildart_aus_erkennung(erkennung):
+    """Wildart fuer einen einzelnen Fund im Foto; None = Fund ist leer oder zu schwach."""
+    k = ((erkennung.get("processed_classification") or {}).get("class") or "").lower()
+    if not k or k.endswith(";blank"):
+        return None
     for muster, wildart in ARTEN:
         if muster in k:
             return wildart
+    if "cervidae" in k:
+        return reh_oder_damwild(erkennung) or REH_ODER_DAM
+    if "artiodactyla" in k:
+        return reh_oder_damwild(erkennung) or "unbekannt"
     return "unbekannt"
+
+
+def wildart_aus_foto(erkennungen):
+    """Sicherster Fund mit klarer Wildart gewinnt, sonst der grobe Treffer, sonst "unbekannt".
+    Ohne brauchbaren Fund: Fehlausloeser (Wind, Aeste, ...)."""
+    funde = sorted(erkennungen or [], key=lambda e: e.get("conf", 0), reverse=True)
+    arten = [a for a in map(wildart_aus_erkennung, funde) if a]
+    if not arten:
+        return "Fehlauslöser"
+    for art in arten:
+        if art not in (REH_ODER_DAM, "unbekannt"):
+            return art
+    return REH_ODER_DAM if REH_ODER_DAM in arten else "unbekannt"
 
 
 def main():
@@ -101,7 +143,7 @@ def main():
         subprocess.run(
             [sys.executable, "-m", "speciesnet.scripts.run_model",
              "--folders", tmp, "--predictions_json", predictions_json,
-             "--country", "DEU"],
+             "--country", "DEU", "--max_classifications_per_detection", "10"],
             check=True,
         )
 
@@ -114,12 +156,10 @@ def main():
             if not foto_id:
                 continue
             detections = eintrag.get("detections") or []
-            klasse = None
-            if detections:
-                klasse = detections[0].get("processed_classification", {}).get("class")
-            # Keine Erkennung (weder Tier noch Mensch/Fahrzeug) = Fehlausloeser (Wind, Aeste, ...).
-            wildart = "Fehlauslöser" if not detections else wildart_aus_klasse(klasse)
-            api_patch(f"/rest/v1/kamera_fotos?id=eq.{foto_id}", {"wildart": wildart})
+            klasse = (detections[0].get("processed_classification") or {}).get("class") if detections else None
+            wildart = wildart_aus_foto(detections)
+            # wildart=is.null: eine inzwischen von Hand gesetzte Wildart nie ueberschreiben.
+            api_patch(f"/rest/v1/kamera_fotos?id=eq.{foto_id}&wildart=is.null", {"wildart": wildart})
             print(f"{foto_id}: {klasse!r} -> {wildart}")
 
 
