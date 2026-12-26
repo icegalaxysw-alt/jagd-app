@@ -15,6 +15,8 @@ const BESUCH_PAUSE = 30 * 6e4;    // Fotos mit höchstens 30 min Abstand sind de
 const LERNTAGE = 90;              // so weit zurück werden Fotos geladen (Uhrzeit, Pausen, Ansitz-Abgleich)
 const HALBWERT = 3;               // Tage, nach denen ein Besuch nur noch halb zählt (nicht Schwarzwild)
 const KEIN_WILD = ['mensch', 'fahrzeug', 'fehlauslöser'];
+// Zählt für keine Wildart: nichts erkannt oder nur grob (Reh oder Damwild, siehe wildart_erkennung.py)
+const istUnklar = w => !w || ['unbekannt', 'reh- oder damwild'].includes(w.toLowerCase());
 const REIHE = ['Schwarzwild', 'Rotwild', 'Damwild', 'Reh'];
 const RANG = {gruen:3, gelb:2, rot:1, grau:0};
 const ortFmt = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Berlin', hourCycle:'h23', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'});
@@ -165,12 +167,12 @@ function auswerten(fotos, jetzt, o = {}){
   const heute = jagdtag(jetzt), arten = new Map();
   // Der laufende Tag zählt erst mit, wenn schon Wild da war oder die Nacht vorbei ist (ab 6 Uhr).
   const h = ort(jetzt).h, vorbei = h >= 6 && h < 12;
-  const wild = echt.concat(sicht).filter(f => f.w && f.w.toLowerCase() !== 'unbekannt' && !KEIN_WILD.includes(f.w.toLowerCase()))
+  const wild = echt.concat(sicht).filter(f => !istUnklar(f.w) && !KEIN_WILD.includes(f.w.toLowerCase()))
     .sort((a, b) => a.t - b.t);
   const ende = vorbei || wild.some(f => jagdtag(f.t) >= heute) ? heute : heute - 1;
   const anfang = Math.max(Math.min(...echt.concat(sicht).map(x => jagdtag(x.t))), ende - FENSTER + 1);
   r.tageGesamt = Math.max(1, ende - anfang + 1);
-  r.unklar = echt.filter(f => jagdtag(f.t) >= anfang && (!f.w || f.w.toLowerCase() === 'unbekannt')).length;
+  r.unklar = echt.filter(f => jagdtag(f.t) >= anfang && istUnklar(f.w)).length;
   for (const f of wild) {
     if (!arten.has(f.w)) arten.set(f.w, []);
     const l = arten.get(f.w), b = l[l.length - 1];
@@ -389,7 +391,7 @@ function ampelHtml(r, wetter){
     const still = Math.floor((jetzt - r.letztes) / TAG);
     if (!r.fertig) hin.push(`Einschätzung ab ${ort(r.erstes + WARTEN * TAG).datum} ${ort(r.erstes + WARTEN * TAG).zeit} Uhr, falls bis dahin Wild auf Fotos war. Schwarzwild zeigt die App sofort.`);
     if (!r.arten.length) hin.push(`Kein erkanntes Wild in den letzten ${FENSTER} Tagen.`);
-    if (r.unklar) hin.push(`${r.unklar} ${r.unklar === 1 ? 'Foto' : 'Fotos'} ohne erkannte Wildart. Unter „Fotos“ nachtragen, dann zählen sie mit.`);
+    if (r.unklar) hin.push(`${r.unklar} ${r.unklar === 1 ? 'Foto' : 'Fotos'} ohne eindeutige Wildart. Unter „Fotos“ nachtragen, dann zählen sie mit.`);
     if (still >= 5) hin.push(`Seit ${still} Tagen kein Foto. Akku und Empfang prüfen.`);
   }
   if (r.arten.length) hin.push(`Grobe Einschätzung aus deinen Fotos und Ansitzen, Startwerte aus Studien. ${wetter ? 'Das Wetter zählt nur für heute.' : 'Ohne Wetter (gerade nicht verfügbar).'}`);
@@ -686,7 +688,7 @@ async function fotoUrls(paths){
   }
 }
 const TIERE = ['Reh', 'Rotwild', 'Damwild', 'Schwarzwild', 'Fuchs', 'Dachs', 'Marder', 'Marderhund', 'Waschbär', 'Hase'];
-const WILDARTEN = [...TIERE, 'Mensch', 'Fahrzeug', 'Fehlauslöser'];
+const WILDARTEN = [...TIERE, 'Reh- oder Damwild', 'Mensch', 'Fahrzeug', 'Fehlauslöser'];
 async function renderFotos(){
   const alle = WK.kamera_fotos.slice().sort((a, b) => (b.aufnahme_zeit || '').localeCompare(a.aufnahme_zeit || ''));
   const sOpts = ['<option value="">Alle Standorte</option>', `<option value="-"${wkFilterStandort === '-' ? ' selected' : ''}>Nicht zugeordnet</option>`].concat(liveStandorte().map(s =>

@@ -56,8 +56,8 @@ test('Testfotos, fragliche Zeit, Mensch usw. zählen nicht', () => {
   const l = [vor(6, '18:00', 'Reh', {testfoto:'true'}), vor(6, '18:00', 'Reh', {zeit_pruefen:'true'}), {id:'x', aufnahme_zeit:null, wildart:'Reh'},
     f('2027-03-01T10:00:00Z')];
   assert.equal(auswerten(l, JETZT).erstes, null);
-  const r = auswerten(['Mensch', 'Fahrzeug', 'Fehlauslöser', 'unbekannt', '', null].map((w, i) => vor(5, '18:0' + i, w)), JETZT);
-  assert.equal(r.arten.length, 0); assert.equal(r.farbe, 'grau'); assert.equal(r.unklar, 3);
+  const r = auswerten(['Mensch', 'Fahrzeug', 'Fehlauslöser', 'unbekannt', 'Reh- oder Damwild', '', null].map((w, i) => vor(5, '18:0' + i, w)), JETZT);
+  assert.equal(r.arten.length, 0); assert.equal(r.farbe, 'grau'); assert.equal(r.unklar, 4);
 });
 test('Ortszeit: Sommer- und Winterzeit, Tagesgrenze ist Mittag', () => {
   assert.equal(jagdtag(Date.parse('2026-07-01T09:59:00Z')) + 1, jagdtag(Date.parse('2026-07-01T10:00:00Z')));
