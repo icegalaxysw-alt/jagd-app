@@ -9,12 +9,15 @@ Mailtexte, Kameranamen oder Fotopfade ausgeben, nur Anzahlen und Fehlerarten."""
 import email
 import email.policy
 import email.utils
+import hashlib
+import html
 import imaplib
 import json
 import os
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -29,6 +32,11 @@ ERLEDIGT = "Verarbeitet"
 MAX_BYTES = 15_000_000
 MIN_BYTES = 20_000  # kleinere Bilder sind Logos oder Signaturen
 ENDUNG = {"image/jpeg": "jpg", "image/png": "png"}
+# Secacam haengt das Foto nicht an, sondern verlinkt es. Nur von diesem Server wird geladen.
+BILD_SERVER = "media.secacam.com"
+BILD_LINK = re.compile(r"""https://media\.secacam\.com/getImage/[^\s"'<>)\]]+""")
+# "Here's the new photo that came in at 20:37:42 UTC, on 26/12/2026."
+EINGANG = re.compile(r"(\d{2}):(\d{2}):(\d{2})\s+UTC,?\s+on\s+(\d{2})/(\d{2})/(\d{4})")
 
 # Die Kamera brennt die Ortszeit ein.
 ORTSZEIT = ZoneInfo("Europe/Berlin")
@@ -117,6 +125,26 @@ def zeit_bestimmen(streifen_zeit, mail_zeit):
     return streifen_zeit, "streifen", not passt
 
 
+def bildtyp(daten):
+    if daten.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if daten.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    return None
+
+
+def bild_laden(link):
+    req = urllib.request.Request(link, headers={"User-Agent": "foto-abruf/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as antwort:
+        if urllib.parse.urlsplit(antwort.url).hostname != BILD_SERVER:
+            raise ValueError("Umleitung auf fremden Server")
+        daten = antwort.read(MAX_BYTES + 1)
+    typ = bildtyp(daten)
+    if not typ or len(daten) > MAX_BYTES:
+        raise ValueError("kein brauchbares Bild")
+    return typ, daten
+
+
 def mail_zerlegen(roh):
     m = email.message_from_bytes(roh, policy=email.policy.default)
     try:
@@ -124,21 +152,32 @@ def mail_zerlegen(roh):
         zeit = zeit.replace(tzinfo=zeit.tzinfo or timezone.utc).astimezone(timezone.utc)
     except (TypeError, ValueError):
         zeit = None
-    teil = m.get_body(preferencelist=("plain", "html"))
-    text = teil.get_content() if teil else ""
-    fotos = []
+    texte, links, fotos = [], [], []
     for t in m.walk():
-        if t.get_content_type() in ENDUNG:
+        if t.get_content_type() in ("text/plain", "text/html"):
+            inhalt = t.get_content()
+            links += [html.unescape(x) for x in BILD_LINK.findall(inhalt)]
+            if t.get_content_type() == "text/html":
+                inhalt = re.sub(r"(?is)<(style|script|head).*?</\1>|<[^>]+>", " ", inhalt)
+            inhalt = BILD_LINK.sub("", html.unescape(inhalt))
+            texte.append(re.sub(r"\s+", " ", inhalt).strip())
+        elif t.get_content_type() in ENDUNG:
             daten = t.get_payload(decode=True)
             if daten and MIN_BYTES <= len(daten) <= MAX_BYTES:
                 fotos.append((t.get_content_type(), daten))
+    text = max(texte, key=len, default="")
+    # Die Eingangszeit im Text ist genauer als das Datum einer (evtl. spaeter) weitergeleiteten Mail.
+    e = EINGANG.search(text)
+    if e:
+        std, minute, sek, tag, monat, jahr = map(int, e.groups())
+        zeit = datetime(jahr, monat, tag, std, minute, sek, tzinfo=timezone.utc)
     return {
         "von": email.utils.parseaddr(str(m["From"] or ""))[1].lower(),
         "betreff": str(m["Subject"] or ""),
-        "message_id": str(m["Message-ID"] or "").strip(),
         "zeit": zeit,
         "text": text[:2000],
         "fotos": fotos,
+        "links": list(dict.fromkeys(links)),
     }
 
 
@@ -154,9 +193,9 @@ def senden(pfad, daten, typ, extra):
         pass
 
 
-def foto_speichern(mail, nummer, typ, daten):
-    # Feste Kennung je Mail und Anhang: Ein zweiter Durchlauf legt nichts doppelt an.
-    foto_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{mail['message_id']}#{nummer}"))
+def foto_speichern(mail, typ, daten):
+    # Feste Kennung je Foto: Auch wenn es zweimal ankommt, wird es nur einmal angelegt.
+    foto_id = str(uuid.uuid5(uuid.NAMESPACE_URL, hashlib.sha256(daten).hexdigest()))
     werte = streifen_auswerten(streifen_texte(daten))
     zeit, quelle, pruefen = zeit_bestimmen(werte["zeit"], mail["zeit"])
     if zeit is None:
@@ -209,7 +248,7 @@ def main():
         print("Postfach noch nicht eingerichtet, uebersprungen.")
         return
 
-    gespeichert = fraglich = uebersprungen = fehler = 0
+    gespeichert = fraglich = uebersprungen = ohne_foto = fehler = 0
     with imaplib.IMAP4_SSL(host, timeout=60) as imap:
         imap.login(nutzer, passwort)
         imap.select("INBOX")
@@ -219,11 +258,15 @@ def main():
                 antwort = imap.uid("FETCH", uid, "(BODY.PEEK[])")[1]
                 mail = mail_zerlegen(antwort[0][1])
                 von_kamera = mail["von"] == ABSENDER or BETREFF in mail["betreff"].lower()
-                if not von_kamera or not mail["fotos"] or not mail["message_id"]:
+                if not von_kamera:
                     uebersprungen += 1  # bleibt im Posteingang liegen
                     continue
-                for nummer, (typ, daten) in enumerate(mail["fotos"]):
-                    fraglich += foto_speichern(mail, nummer, typ, daten)
+                fotos = mail["fotos"] or [bild_laden(link) for link in mail["links"]]
+                if not fotos:
+                    ohne_foto += 1  # bleibt ebenfalls liegen
+                    continue
+                for typ, daten in fotos:
+                    fraglich += foto_speichern(mail, typ, daten)
                     gespeichert += 1
                 wegraeumen(imap, uid)
             except Exception as e:  # eine kaputte Mail darf die anderen nicht aufhalten
@@ -234,7 +277,7 @@ def main():
 
     print(
         f"{gespeichert} Fotos gespeichert (davon {fraglich} mit fraglicher Zeit), "
-        f"{uebersprungen} andere Mails, {fehler} Fehler."
+        f"{uebersprungen} andere Mails, {ohne_foto} Kamera-Mails ohne Foto, {fehler} Fehler."
     )
     if fehler:
         sys.exit(1)
