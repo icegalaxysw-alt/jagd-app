@@ -40,8 +40,12 @@ ARTEN = [
 
 def api_get(path):
     req = urllib.request.Request(f"{SUPABASE_URL}{path}", headers=HEADERS)
-    with urllib.request.urlopen(req) as r:
-        return json.load(r)
+    try:
+        with urllib.request.urlopen(req) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        print(f"Supabase-Antwort: {e.read().decode('utf-8', 'replace')}", file=sys.stderr)
+        raise
 
 
 def api_patch(path, body):
