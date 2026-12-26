@@ -270,3 +270,36 @@
   #kMap{height:150px;margin-top:8px;border-radius:12px;border:1px solid var(--line);overflow:hidden}
   .kpin{width:22px;height:22px;border-radius:50%;background:#e0452f;border:3px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.45)}
   .kfld select{font:inherit;font-size:16px;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 10px}
+
+  /* Jagdplanung */
+  .jp-mon{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+  .jp-mon div{flex:1;text-align:center}
+  .jp-mon b{display:block;font:700 20px/1.2 var(--tf)}
+  .jp-mon small{font-size:13px;color:var(--muted)}
+  .jp-mon button{width:48px;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--fg);font-size:24px;line-height:1;cursor:pointer}
+  .jp-list h3{margin:16px 0 8px;font:700 17px/1.2 var(--tf);color:var(--accent)}
+  .jp-card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;margin-bottom:8px;font-size:15px}
+  .jp-card.top{border-color:var(--accent)}
+  .jp-card summary{display:block;list-style:none;position:relative;padding:11px 36px 11px 14px;cursor:pointer}
+  .jp-card summary::-webkit-details-marker{display:none}
+  .jp-card summary::after{content:"⌄";position:absolute;right:14px;top:10px;color:var(--muted);font-size:18px}
+  .jp-card[open] summary::after{content:"⌃";top:14px}
+  .jp-n{display:block;font-weight:700;font-size:17px}
+  .jp-g{display:block}
+  .jp-z{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+  .jp-z i{font-style:normal;font-size:13px;padding:2px 10px;border-radius:999px;background:var(--accent);color:var(--accInk);font-weight:700}
+  .jp-z i.no{background:none;color:var(--dangerFg);border:1px solid var(--danger);font-weight:400}
+  .jp-card p{margin:0 14px 9px;line-height:1.4}
+  .jp-card ul{list-style:none;margin:0 14px 10px;padding:0}
+  .jp-card li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--line)}
+  .jp-card li span:last-child{text-align:right}
+  .jp-card li.nein{color:var(--muted)}
+  .jp-card .jp-w{color:var(--dangerFg)}
+  .jp-jahr{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin:0 14px 13px}
+  .jp-jahr i{font-style:normal;font-size:12px;text-align:center;padding:4px 0;border-radius:5px;border:1px solid var(--line);color:var(--muted)}
+  .jp-jahr .w2{background:var(--line);color:var(--fg)}
+  .jp-jahr .w3{background:var(--accent);color:var(--accInk);font-weight:700}
+  .jp-jahr .jetzt{outline:2px solid var(--fg);outline-offset:1px}
+  .jp-zu{margin:0;color:var(--muted);line-height:1.4}
+  .jp-fuss{margin-top:18px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);line-height:1.4}
+  .jp-fuss p{margin:0 0 7px}

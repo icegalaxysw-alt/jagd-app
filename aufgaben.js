@@ -25,6 +25,7 @@ const isAdmin = () => !!me() && me().rolle === 'admin';
 const isBearb = () => !!me() && (me().rolle === 'admin' || me().rolle === 'foerster');
 const RV = () => T.reviere.length ? T.reviere : [{id:'isenbuettel', name:'Isenbüttel'}];
 const revierName = () => { const r = me() && me().revier; return (RV().find(x => x.id === r) || {}).name || ''; };
+RW.revierName = revierName;   // für die Jagdplanung
 const nameOf = id => (T.mitglieder.find(m => m.user_id === id) || {}).name || 'unbekannt';
 const einr = id => T.einrichtungen.find(e => e.id === id);
 const liveEinr = () => T.einrichtungen.filter(e => !e.deleted);
@@ -512,6 +513,7 @@ $('#tBar').onclick = e => {
   if (b.id !== 'tMore') { $('#tMenu').hidden = true; return b.dataset.go === 'liste' ? showList() : showTasks(b.dataset.go === 'meine'); }
   const menu = $('#tMenu');
   menu.innerHTML = `<button type="button" data-a="back">Ansitzkarte</button>
+    <button type="button" data-a="plan">Jagdplanung</button>
     ${isAdmin() ? '<button type="button" data-a="members">Mitglieder</button>' + (T.reviere.length ? '<button type="button" data-a="revier">Revier wechseln</button>' : '') : ''}
     ${isBearb() ? '<button type="button" data-a="reviere">Reviere (Grenzen)</button><button type="button" data-a="load">Einrichtungen laden (GeoJSON)</button>' : ''}
     ${me() ? '<button type="button" data-a="export">Export (CSV)</button>' : ''}
@@ -524,6 +526,7 @@ document.addEventListener('click', e => {
   $('#tMenu').hidden = true;
   if (!b) return;
   if (b.dataset.a === 'back') setMode(false);
+  if (b.dataset.a === 'plan') RW.jagdplan.oeffnen();
   if (b.dataset.a === 'members') showMembers();
   if (b.dataset.a === 'revier') showRevierWechsel();
   if (b.dataset.a === 'reviere') showReviere();
