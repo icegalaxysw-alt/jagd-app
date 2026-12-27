@@ -44,8 +44,9 @@ updatesPunkt();
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js und ?v= bei den eigenen Dateien). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 61;
-$('#ver').textContent = 'Version ' + APP_VERSION;
+const APP_VERSION = 62;
+const VERSION_TEXT = '1.' + APP_VERSION;   // so wird die Nummer angezeigt
+$('#ver').textContent = 'Version ' + VERSION_TEXT;
 // Das Handy bitten, die gespeicherten Daten (Strecke mit Fotos) nicht von sich aus zu löschen
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
@@ -61,7 +62,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     location.reload();
   });
 }
-try { if (sessionStorage.getItem('rw.updated')) { sessionStorage.removeItem('rw.updated'); setTimeout(() => toast(`Neue Version geladen (Version ${APP_VERSION}).`), 800); } } catch(e) {}
+try { if (sessionStorage.getItem('rw.updated')) { sessionStorage.removeItem('rw.updated'); setTimeout(() => toast(`Neue Version geladen (Version ${VERSION_TEXT}).`), 800); } } catch(e) {}
 (() => {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;

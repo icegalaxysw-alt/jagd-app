@@ -1,9 +1,10 @@
-# Stand der Jagd-App (27.12.2026, Version 61)
+# Stand der Jagd-App (27.12.2026, Version 1.62)
 
 ## Letzter Schritt
-V61: Wildkamera erkennt auch "MALBAUM AA 5" als "Malbaum" (nur Admin).
+1.62: Versionsnummer wird als 1.x angezeigt (intern weiter ganze Zahl).
 
 ## Erledigt
+- 1.62 (27.12.): Versionsanzeige als 1.x
 - V61 (27.12.): Wildkamera: Zeichen hinter dem Kürzel "AA" im Kameranamen ebenfalls entfernt (Admin)
 - V60 (27.12.): Wildkamera: Vögel als "Vogel", Batterie-Kürzel "AA" im Kameranamen entfernt (Admin)
 - V59 (27.12.): Drallrechner: Listen über 1000 Einträge vollständig, lange Quelladressen umbrechen (Admin)
