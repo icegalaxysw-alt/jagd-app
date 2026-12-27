@@ -3,7 +3,9 @@
    Alles bleibt auf dem Gerät. */
 (() => {
 'use strict';
-const R = window.ES_RECHNEN, F = window.ES_FOTO, RW = window.RW, sb = RW.sb, LS = 'einschiessen_v1';
+const R = window.ES_RECHNEN, F = window.ES_FOTO, RW = window.RW;
+if (!R || !F || !RW) return;     // Rechenteil fehlt: Modul gar nicht erst anbieten
+const sb = RW.sb, LS = 'einschiessen_v1';
 const leer = () => ({user:null, admin:false, t:[], f:{d:'100', klick:'cm', eigen:'', einheit:'cm', soll:'', sollDir:'H', getrennt:false, gtH:'', gtS:'', gtD:'100',
   k100:false, v0:'', visier:'', bc:'', null:'100', wind:'', gramm:'', vl:'500', vd:'50', va:'klick', ea:'h', en:'', ex1:'', ex2:'', kv:'', kn:'', km:'', kd:'50', spalt:'', rohr:'30', lauf:''}});
 let E = leer();

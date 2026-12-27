@@ -521,7 +521,7 @@ document.body.insertAdjacentHTML('beforeend', `
   </div>
 </div>
 <div id="wkGross"><img alt=""></div>`);
-$('#bHunt').insertAdjacentHTML('afterend', '<button id="bWild" role="menuitem" hidden>Wildkamera <small>Admin</small></button>');
+$('#bPlan').insertAdjacentHTML('afterend', '<button id="bWild" role="menuitem" hidden>Wildkamera <small>Admin</small></button>');
 const gate = () => { $('#bWild').hidden = !WK.admin; if (!WK.admin && active) setActive(false); };
 
 /* ---------- Karte ---------- */

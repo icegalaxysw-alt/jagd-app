@@ -526,7 +526,7 @@ document.addEventListener('click', e => {
   $('#tMenu').hidden = true;
   if (!b) return;
   if (b.dataset.a === 'back') setMode(false);
-  if (b.dataset.a === 'plan') RW.jagdplan.oeffnen();
+  if (b.dataset.a === 'plan') RW.jagdplan ? RW.jagdplan.oeffnen() : toast('Jagdplanung ist gerade nicht verfügbar.');
   if (b.dataset.a === 'members') showMembers();
   if (b.dataset.a === 'revier') showRevierWechsel();
   if (b.dataset.a === 'reviere') showReviere();

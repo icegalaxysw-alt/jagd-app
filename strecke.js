@@ -275,12 +275,13 @@ async function prepZip(){
   } catch(e) { console.warn('ZIP', e); }
   sZipBusy = false;
 }
-$('#sExport').onclick = () => {
+function streckeSichern(){
   if (!sItems.length) return toast('Noch keine Abschüsse erfasst.');
   if (!sZip) { toast(sZipBusy ? 'Sicherung wird vorbereitet – gleich nochmal tippen.' : 'Sicherung fehlgeschlagen.'); if (!sZipBusy) prepZip(); return; }
   if (navigator.canShare && navigator.canShare({files:[sZip]}))
     navigator.share({files:[sZip], title:sZip.name}).catch(e => { if (e.name !== 'AbortError') toast('Sichern nicht möglich: ' + e.message); });
   else { const a = document.createElement('a'); a.href = URL.createObjectURL(sZip); a.download = sZip.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
-};
+}
+$('#sExport').onclick = streckeSichern;
 $('#bStrecke').onclick = () => { showMenu(false); openOv('#strecke', true); renderStrecke().catch(e => toast('Strecke nicht lesbar: ' + e.message)); };
 

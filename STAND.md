@@ -1,7 +1,10 @@
-# Stand der Jagd-App (27.12.2026, Version 1.76)
+# Stand der Jagd-App (27.12.2026, Version 1.77)
 
 ## Letzter Schritt
-1.76 (27.12.): Revierbuch; Wind und Temperatur an den Ansitz-Beobachtungen. Am Handy noch nicht ausprobiert.
+1.77 (27.12.): Module entkoppelt (fällt eines aus, laufen die anderen weiter), beim Abmelden Hinweis auf Daten, die nur auf
+dem Gerät liegen, mit Export der Strecke. Neuer Test `ausfall-test.js`. Am Handy noch nicht ausprobiert.
+
+Davor: 1.76 (27.12.): Revierbuch; Wind und Temperatur an den Ansitz-Beobachtungen. Am Handy noch nicht ausprobiert.
 
 Davor: 1.75 (27.12.): Hundeausbildung, Menü „Mehr“ in Gruppen, versteckte Menüeinträge wirklich versteckt.
 
@@ -9,6 +12,7 @@ Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), ei
 dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobiert.
 
 ## Erledigt
+- 1.77 (27.12.): Module entkoppelt, `ausfall-test.js`, Hinweis und Strecken-Export beim Abmelden
 - 1.76 (27.12.): Revierbuch (Tabelle `revierbuch`, nur eigene Zeilen); Wind und Temperatur an den Ansitz-Beobachtungen
 - 1.75 (27.12.): Hundeausbildung, Menü „Mehr“ in Gruppen, versteckte Menüeinträge wirklich versteckt
 - 1.74 (27.12.): private Ansitzplanung (nur freigeschaltetes Konto)

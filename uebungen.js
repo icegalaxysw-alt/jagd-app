@@ -4,6 +4,7 @@
    Fächer aus JGHV VZPO, VGPO/VPSO und der DTK-Prüfungsordnung.
    Art hinter dem |: b = Bringen, s = Schussfestigkeit, l = Laut, g = angeleint/frei, z = Dauer */
 (() => {
+if (!RW.hunde) return;           // ohne hunde.js gibt es keine Übungen
 const H = RW.hunde, {esc, armButton, toast, newId} = RW;
 
 const P = (name, faecher) => ({name, faecher:faecher.map(x => { const [n, art] = x.split('|'); return {name:n, art:art || ''}; })});
