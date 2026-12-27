@@ -376,11 +376,7 @@ function drawCones(){
     const half = w.s < 12 ? 28 : 18;
     const unsicher = woods[slopeKey(s)] === true;
     const duft = unsicher ? {...DUFT, fillOpacity:DUFT.fillOpacity / 2} : DUFT;
-    if (unsicher){
-      forest = true;
-      L.marker(offset(+s.lat, +s.lng, w.s < FLAUTE_KMH ? 0 : to, 110), {pmIgnore:true, interactive:false,
-        icon:L.divIcon({className:'unsicher', iconSize:[56,14], iconAnchor:[28,7], html:'unsicher'})}).addTo(coneGroup);
-    }
+    if (unsicher) forest = true;
     for (let i = 1; i <= STUFEN; i++){ // übereinander gelegte Stufen = nach außen verblassend
       if (w.s < FLAUTE_KMH) { calm = true; L.circle([s.lat, s.lng], {...duft, radius:FLAUTE_M * i / STUFEN}).addTo(coneGroup); continue; }
       const pts = [[s.lat, s.lng]];
@@ -402,7 +398,7 @@ function drawCones(){
     + (calm ? ' Flaute (Kreis): kann in jede Richtung ziehen.' : '')
     + (arrows ? ' Blauer Pfeil: ruhige, klare Nacht, Kaltluft fließt hangabwärts.' : '')
     + (seen ? ' Violetter Pfeil: deine Beobachtung bei ähnlichem Wind.' : '')
-    + (forest ? ' Blass und „unsicher“: Sitz im Wald oder nah am Waldrand (laut OpenStreetMap).' : '')
+    + (forest ? ' Blass: Sitz im Wald oder nah am Waldrand (laut OpenStreetMap).' : '')
     + '<br>Im Wald und am Waldrand: schwächer, unstet, am Rand auch gegenläufig.');
   if (night && clear) fetchSlopes(state.stands);
   fetchWoods(state.stands);
