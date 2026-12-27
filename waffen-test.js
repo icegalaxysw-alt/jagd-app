@@ -1,0 +1,52 @@
+/* Test der Drallformel: node waffen-test.js (läuft nicht in der App). Prüfwerte aus PLAN-Waffen.md, Abschnitt 3. */
+'use strict';
+const assert = require('assert');
+const {stabilitaet, noetigerDrall, schaetzeLaenge, v0Lauf, stufe, drallMm, zahl, KALIBER, zollText, kaliberFuer, drallFuer, muniWerte} = require('./waffen.js');
+let n = 0;
+const test = (name, fn) => { fn(); n++; console.log('ok  ' + name); };
+const nah = (ist, soll, tol = .006) => assert.ok(Math.abs(ist - soll) <= tol, `${ist} statt ${soll}`);
+// Beispielgeschoss: 180 grain, .308, 1,180 Zoll
+const G = {gewicht:180 * .06479891, kaliber:.308 * 25.4, laenge:1.18 * 25.4};
+
+test('Beispiel aus Wikipedia: 12,08 Zoll ergibt 2,0', () => nah(stabilitaet({...G, drall:12.08 * 25.4}), 2));
+test('Drall 279 und 356 mm', () => { nah(stabilitaet({...G, drall:279}), 2.42); nah(stabilitaet({...G, drall:356}), 1.49); });
+test('Geschwindigkeit wirkt nur schwach', () => {
+  nah(stabilitaet({...G, drall:279, v:823}), 2.39); nah(stabilitaet({...G, drall:279, v:795}), 2.36);
+});
+test('Kälte senkt die Stabilität', () => nah(stabilitaet({...G, drall:279, v:823, temp:-10}), 2.18));
+test('10 % längeres Geschoss', () => nah(stabilitaet({...G, laenge:G.laenge * 1.1, drall:279}), 1.84));
+test('Unter Schallgeschwindigkeit bleibt die Korrektur gleich', () =>
+  assert.equal(stabilitaet({...G, drall:279, v:300}), stabilitaet({...G, drall:279, v:250})));
+test('Kunststoffspitze: kürzerer Metallteil erhöht den Wert', () =>
+  assert.ok(stabilitaet({...G, drall:279, ohneSpitze:G.laenge - 3}) > stabilitaet({...G, drall:279})));
+test('Nötiger Drall ergibt genau den Zielwert', () => {
+  const x = {...G, drall:279, v:823}; nah(stabilitaet({...x, drall:noetigerDrall(x)}), 1.5, 1e-9);
+});
+test('Schätzung der Länge schließt bekannte Geschosse ein', () => {
+  const drin = (l, [a, b]) => assert.ok(l > a && l < b, `${l} nicht in ${a}–${b}`);
+  drin(G.laenge, schaetzeLaenge(G.gewicht, G.kaliber, false));
+  drin(1.052 * 25.4, schaetzeLaenge(87 * .06479891, .243 * 25.4, false));       // Berger 87 gr VLD Hunting
+});
+test('Bleifrei wird länger geschätzt', () => assert.ok(schaetzeLaenge(10, 7.82, true)[0] > schaetzeLaenge(10, 7.82, false)[0]));
+test('Lauflänge', () => { assert.equal(v0Lauf(820, 600, 500), 795); assert.equal(v0Lauf(820, NaN, 500), 820); assert.equal(v0Lauf(820, 600, NaN), 820); });
+test('Grenzen der Farben', () => assert.deepEqual([1.5, 1.49, 1.3, 1.29, 1, .99].map(s => stufe(s).farbe), ['gruen', 'gelb', 'gelb', 'orange', 'orange', 'rot']));
+test('Eingaben: mm, Zoll, Komma, Unsinn', () => {
+  assert.equal(drallMm('279'), 279); nah(drallMm('11'), 279.4, 1e-9); nah(drallMm('1:9,5'), 241.3, 1e-9);
+  assert.equal(zahl('11,7'), 11.7); assert.ok(Number.isNaN(zahl(''))); assert.ok(Number.isNaN(zahl('abc'))); assert.ok(Number.isNaN(drallMm(undefined)));
+});
+test('14 Kaliber', () => assert.equal(Object.keys(KALIBER).length, 14));
+const DATEN = {modelle:[{id:'a', hinweis:null}, {id:'b', hinweis:'Kaliberliste unvollständig'}, {id:'c', hinweis:null}],
+  laeufe:[{modell_id:'a', kaliber:'.308 Win', drall_mm:'279'}, {modell_id:'a', kaliber:'.22 Hornet', drall_mm:null}, {modell_id:'b', kaliber:'.223 Rem', drall_mm:229}]};
+test('Drall als 1:x in Zoll', () => assert.deepEqual([279, 220, '241', null].map(zollText), ['11', '8,7', '9,5', '']));
+test('Kaliber zum Modell, ohne vollständige Daten alle 14', () => {
+  assert.deepEqual(kaliberFuer(DATEN, 'a'), ['.22 Hornet', '.308 Win']);
+  for (const id of ['b', 'c', '']) assert.equal(kaliberFuer(DATEN, id).length, 14);
+});
+test('Drall-Vorschlag: Modell, unbekannt, freie Eingabe', () => {
+  assert.equal(drallFuer(DATEN, 'a', '.308 Win'), '11'); assert.equal(drallFuer(DATEN, 'a', '.22 Hornet'), '');
+  assert.equal(drallFuer(DATEN, 'b', '.308 Win'), ''); assert.equal(drallFuer(DATEN, '', '.308 Win'), '11');
+});
+test('Munition füllt die Felder, Fehlendes bleibt leer', () => assert.deepEqual(
+  muniWerte({gewicht_g:'9.72', v0:914, messlauf_mm:610, bleifrei:false, laenge_mm:'30.56', ohne_spitze_mm:null}),
+  {gewicht:'9,72', v0:'914', messlauf:'610', bauart:'blei', laenge:'30,56', ohne:''}));
+console.log(`${n} Tests bestanden.`);
