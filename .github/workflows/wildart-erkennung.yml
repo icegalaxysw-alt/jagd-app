@@ -23,8 +23,7 @@ jobs:
       # weiter; der Lauf wird am Ende aber als fehlgeschlagen angezeigt.
       - run: |
           python -m venv "$RUNNER_TEMP/einlass"
-          "$RUNNER_TEMP/einlass/bin/pip" install -q rapidocr==3.10.1 onnxruntime==1.32.0
-          "$RUNNER_TEMP/einlass/bin/pip" freeze
+          "$RUNNER_TEMP/einlass/bin/pip" install -q -r wildkamera-ki/requirements-einlass.txt
           "$RUNNER_TEMP/einlass/bin/python" wildkamera-ki/foto_einlass.py
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
