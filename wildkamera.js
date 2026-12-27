@@ -292,7 +292,7 @@ async function ladeAmpelFotos(){
   const seit = new Date(Date.now() - LERNTAGE * TAG).toISOString(), l = [];
   for (let von = 0; von < 10000; von += 1000) {   // die Datenbank liefert höchstens 1000 Zeilen je Abruf
     const {data, error} = await sb.from('kamera_fotos')
-      .select('id,revier,kamera_standort_id,aufnahme_zeit,wildart,kamera:rohdaten->>kamera,testfoto:rohdaten->>testfoto,zeit_pruefen:rohdaten->>zeit_pruefen')
+      .select('id,revier,kamera_standort_id,aufnahme_zeit,wildart,kamera:rohdaten->>kamera,testfoto:rohdaten->>testfoto,zeit_pruefen:rohdaten->>zeit_pruefen,geloescht:rohdaten->>foto_geloescht')
       .gte('aufnahme_zeit', seit).order('aufnahme_zeit', {ascending:false}).order('id').range(von, von + 999);
     if (error) throw error;
     l.push(...data);
@@ -493,6 +493,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .wkNeu{width:100%;margin-bottom:8px}
   #wkFotos .foto{width:76px;height:76px;object-fit:cover;border-radius:10px;flex:none;background:var(--panel2)}
   #wkFotos img.foto{cursor:zoom-in}
+  #wkFotos div.foto{display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px}
   #wkFotos select{font:inherit;font-size:15px;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:10px;min-height:38px;padding:0 8px;margin-top:4px;max-width:100%}
   #wkGross{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;padding:20px}
   #wkGross.show{display:flex}
@@ -707,10 +708,10 @@ async function renderFotos(){
   $('#wkFOffen').innerHTML = offen.map((o, i) => `<div class="kitem"><div class="i"><b>${esc(o.name)}</b> · noch nicht zugeordnet · ${o.n} ${o.n === 1 ? 'Foto' : 'Fotos'}
     <div class="acts"><button type="button" class="del" data-setz="${i}">Auf der Karte setzen</button></div></div></div>`).join('');
   $('#wkFOffen').querySelectorAll('[data-setz]').forEach(b => b.onclick = () => startMode(offen[+b.dataset.setz]));
-  await fotoUrls(list.map(f => f.foto_pfad));
+  await fotoUrls(list.filter(f => !f.geloescht).map(f => f.foto_pfad));
   $('#wkFList').innerHTML = list.map(f => {
     const url = urlCache.get(f.foto_pfad);
-    const img = url ? `<img class="foto" src="${esc(url)}" alt="">` : '<div class="foto"></div>';
+    const img = url && !f.geloescht ? `<img class="foto" src="${esc(url)}" alt="">` : `<div class="foto">${f.geloescht ? 'Foto gelöscht' : ''}</div>`;
     const opts = (zugeordnet(f) ? [] : ['<option value="">– nicht zugeordnet –</option>']).concat(liveStandorte().map(s =>
       `<option value="${esc(s.id)}"${s.id === f.kamera_standort_id ? ' selected' : ''}>${esc(s.name || 'ohne Namen')}</option>`));
     const wopts = ['<option value="">– Wildart wählen/korrigieren –</option>'].concat(WILDARTEN.map(w =>

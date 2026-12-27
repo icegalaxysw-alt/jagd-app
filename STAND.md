@@ -1,9 +1,10 @@
-# Stand der Jagd-App (27.12.2026, Version 1.63)
+# Stand der Jagd-App (27.12.2026, Version 1.64)
 
 ## Letzter Schritt
 1.63 (27.12.): Meine Ausrüstung, Schritt 2a: Teile anlegen, ändern, löschen (nur Admin). Rechtetest bestanden.
 
 ## Erledigt
+- 1.64 (27.12.): Wildkamera: Aufräumen alter Bilder (Fehlauslöser 7 Tage, Menschen 14, Tiere 3 Monate, erledigte Mails 30), läuft vorerst nur als Testlauf (Admin)
 - 1.63 (27.12.): „Drallrechner“ heißt jetzt „Meine Waffen“, neuer Reiter „Meine Ausrüstung“ (Admin)
 - 27.12.: Munitionsdaten: 5 falsche oder unpassende Einträge entfernt, Rechtetest bestanden (Admin)
 - 1.62 (27.12.): Versionsanzeige als 1.x
@@ -25,6 +26,7 @@
 
 ## Als Nächstes
 Reihenfolge noch nicht festgelegt.
+- Wildkamera-Aufräumen scharf schalten (`--loeschen` in `wildart-erkennung.yml`), nach Ansicht des Testlaufs.
 - Meine Ausrüstung am Handy ausprobieren (Version 1.63).
 - Meine Ausrüstung 2b: Sets und Übergabe an den Drallrechner. 2c: Einschießdaten (Felder noch bestätigen).
 - Munition: fehlende Sorten ergänzen, RWS zuerst.
