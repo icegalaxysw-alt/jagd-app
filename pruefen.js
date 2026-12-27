@@ -18,9 +18,9 @@ for (const f of files) {
 }
 try { new vm.Script(files.map(f => src[f]).join('\n'), {filename: 'alle.js'}); } catch (e) { bad('Syntax gesamt: ' + e.message); }
 
-// 2) doppelte Namen auf oberster Ebene (Einrückung 0). Dateien, die komplett in (() => { … })(); stehen,
+// 2) doppelte Namen auf oberster Ebene (Einrückung 0). Dateien, die komplett in (() => { … })(); oder (root => { … })(…); stehen,
 //    haben einen eigenen Namensraum: sie werden nur gegen sich selbst geprüft.
-const iife = f => /^\(\(\) => \{/m.test(src[f]) && /^\}\)\(\);\s*$/.test(src[f].trimEnd().split('\n').pop());
+const iife = f => /^\((?:\(\)|root) => \{/m.test(src[f]) && /^\}\)\(.*\);\s*$/.test(src[f].trimEnd().split('\n').pop());
 const decl = {};
 for (const f of files) {
   if (iife(f)) continue;
