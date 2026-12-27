@@ -1,7 +1,7 @@
 /* Test der Drallformel: node waffen-test.js (läuft nicht in der App). Prüfwerte aus PLAN-Waffen.md, Abschnitt 3. */
 'use strict';
 const assert = require('assert');
-const {stabilitaet, noetigerDrall, schaetzeLaenge, v0Lauf, stufe, drallMm, zahl, KALIBER, zollText, kaliberFuer, drallFuer, muniWerte, keineJagd, topMuni} = require('./waffen.js');
+const {stabilitaet, noetigerDrall, schaetzeLaenge, v0Lauf, stufe, drallMm, zahl, KALIBER, zollText, kaliberFuer, drallFuer, muniWerte, keineJagd, mischen, teilFehler, datenAus, topMuni} = require('./waffen.js');
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok  ' + name); };
 const nah = (ist, soll, tol = .006) => assert.ok(Math.abs(ist - soll) <= tol, `${ist} statt ${soll}`);
@@ -68,5 +68,19 @@ test('Übungsmunition am Namen', () => {
 test('Falsche Längen von Sellier & Bellot werden nicht benutzt', () => {
   const m = M('s', 'eXergy', 11.7, 795, {bleifrei:true, laenge_mm:'25.9', laenge_quelle:'sellier-bellot.cz, Herstellerangabe'});
   assert.equal(muniWerte(m).laenge, ''); assert.ok(!topMuni([m], {kal:'.308 Win', drall:279}).some(x => x.sicher));
+});
+test('Abgleich: nicht hochgeladene Einträge bleiben, der Rest kommt vom Server', () => {
+  const lokal = {a:{id:'a', name:'lokal'}, b:{id:'b', name:'alt'}, c:{id:'c', name:'neu, offen'}, weg:{id:'weg', name:'nur lokal'}};
+  const neu = mischen(lokal, [{id:'a', name:'Server'}, {id:'b', name:'neu vom Server'}], {a:true, c:true});
+  assert.deepEqual(Object.keys(neu).sort(), ['a', 'b', 'c']);
+  assert.equal(neu.a.name, 'lokal'); assert.equal(neu.b.name, 'neu vom Server'); assert.equal(neu.c.name, 'neu, offen');
+});
+test('Teil ohne oder mit zu langem Namen wird abgelehnt', () => {
+  assert.ok(teilFehler({name:'  '})); assert.equal(teilFehler({name:'Mein Glas'}), ''); assert.ok(teilFehler({name:'x'.repeat(101)}));
+});
+test('Gespeichert werden nur die Felder der Art, leere fallen weg', () => {
+  assert.deepEqual(datenAus('optik', {vergroesserung:' 2-12x50 ', absehen:'', klick:'1', akku:'x'}), {vergroesserung:'2-12x50', klick:'1'});
+  assert.deepEqual(datenAus('waffe', {laeufe:[{kaliber:'.308 Win', drall:'11', lauf:'520'}, {kaliber:'', drall:' ', lauf:''}]}), {laeufe:[{kaliber:'.308 Win', drall:'11', lauf:'520'}]});
+  assert.deepEqual(datenAus('sonstiges', {akku:'x'}), {});
 });
 console.log(`${n} Tests bestanden.`);

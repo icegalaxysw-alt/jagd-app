@@ -1,9 +1,10 @@
-# Stand der Jagd-App (27.12.2026, Version 1.62)
+# Stand der Jagd-App (27.12.2026, Version 1.63)
 
 ## Letzter Schritt
-Munitionsdaten bereinigt (5 Einträge entfernt), Rechtetest bestanden (27.12.).
+1.63 (27.12.): Meine Ausrüstung, Schritt 2a: Teile anlegen, ändern, löschen (nur Admin). Rechtetest bestanden.
 
 ## Erledigt
+- 1.63 (27.12.): „Drallrechner“ heißt jetzt „Meine Waffen“, neuer Reiter „Meine Ausrüstung“ (Admin)
 - 27.12.: Munitionsdaten: 5 falsche oder unpassende Einträge entfernt, Rechtetest bestanden (Admin)
 - 1.62 (27.12.): Versionsanzeige als 1.x
 - V61 (27.12.): Wildkamera: Zeichen hinter dem Kürzel "AA" im Kameranamen ebenfalls entfernt (Admin)
@@ -24,8 +25,8 @@ Munitionsdaten bereinigt (5 Einträge entfernt), Rechtetest bestanden (27.12.).
 
 ## Als Nächstes
 Reihenfolge noch nicht festgelegt.
-- Meine Ausrüstung: Waffen, Optik, Schalldämpfer, Wärmebild, Munition, Sets und Einschießdaten (nur Admin).
-  Entwurf fertig, Bau noch nicht freigegeben.
+- Meine Ausrüstung am Handy ausprobieren (Version 1.63).
+- Meine Ausrüstung 2b: Sets und Übergabe an den Drallrechner. 2c: Einschießdaten (Felder noch bestätigen).
 - Munition: fehlende Sorten ergänzen, RWS zuerst.
 
 ## Was die App kann
@@ -36,7 +37,7 @@ Reihenfolge noch nicht festgelegt.
 - Konten und Rollen
 - Wildkamera mit Wildart-Erkennung (Admin)
 - Jagdplanung nach Monat
-- Drallrechner (Admin)
+- Meine Waffen: Ausrüstung und Drallrechner (Admin)
 
 ## Ideen / später
 - Optik neu gestalten (neue Oberfläche "Lodenabend" ist laut git log umgesetzt, Commit 49558b5; klären, ob noch etwas fehlt)
