@@ -303,3 +303,11 @@
   .jp-zu{margin:0;color:var(--muted);line-height:1.4}
   .jp-fuss{margin-top:18px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);line-height:1.4}
   .jp-fuss p{margin:0 0 7px}
+/* Hinweis zum Witterungskegel */
+.scentNote{max-width:min(320px,70vw);background:#000b;color:#fff;border-radius:8px;padding:5px 9px;font-size:11.5px;line-height:1.35;cursor:pointer}
+.scentNote i{font-style:normal;font-size:19px;line-height:22px;display:block}
+.scentNote span{display:none}
+.scentNote.offen span{display:block}
+.scentNote:not(.offen){width:32px;height:32px;box-sizing:border-box;text-align:center;border-radius:50%}
+.scentNote[hidden]{display:none}
+.unsicher{font:600 10px/14px system-ui;color:#fff;background:#0009;border-radius:7px;text-align:center}

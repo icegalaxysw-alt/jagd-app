@@ -1,9 +1,14 @@
-# Stand der Jagd-App (27.12.2026, Version 1.67)
+# Stand der Jagd-App (27.12.2026, Version 1.72)
 
 ## Letzter Schritt
-1.67 (27.12.): Meine Ausrüstung: Einschießdaten je Set (nur Admin). Live, am Handy noch nicht ausprobiert.
+1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), eigene Beobachtungen je Sitz (30°, nur auf dem
+Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobiert. Die Versionen 1.68 bis 1.71 (Einschießen)
+sind hier noch nicht beschrieben.
+
+Davor: 1.67 (27.12.): Meine Ausrüstung: Einschießdaten je Set (nur Admin). Live, Handytest bestanden.
 
 ## Erledigt
+- 1.72 (27.12.): Witterungskegel, Waldhinweis, Beobachtungen, Windpfeile
 - 1.67 (27.12.): Einschießdaten je Set, mehrere Einträge, neuester oben, auch offline (Admin)
 - 1.66 (27.12.): Munition per Auswahlliste (oder „nicht in der Liste“), Sets, „Im Drallrechner öffnen“ (Admin)
 - 1.65 (27.12.): Auswahllisten, Drilling, 119 Zielfernrohre von Zeiss, Leica, Meopta, DDoptics aus Herstellerquellen (Admin)
@@ -30,8 +35,6 @@
 ## Als Nächstes
 Reihenfolge noch nicht festgelegt.
 - Wildkamera-Aufräumen scharf schalten (`--loeschen` in `wildart-erkennung.yml`), nach Ansicht des Testlaufs.
-- Meine Ausrüstung am Handy ausprobieren (Version 1.67).
-- Meine Ausrüstung 2c: Einschießdaten je Set (Felder noch bestätigen).
 - Munition: fehlende Sorten ergänzen, RWS zuerst.
 
 ## Was die App kann
@@ -45,8 +48,9 @@ Reihenfolge noch nicht festgelegt.
 - Meine Waffen: Ausrüstung und Drallrechner (Admin)
 
 ## Ideen / später
-- Optik neu gestalten (neue Oberfläche "Lodenabend" ist laut git log umgesetzt, Commit 49558b5; klären, ob noch etwas fehlt)
-- Windrichtungs-Sensor im Revier
+
+## Verworfen
+- 27.12.: Windrichtungs-Sensor im Revier (zu teuer)
 
 ## Kleine offene Punkte
 - README fehlt

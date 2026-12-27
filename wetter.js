@@ -35,7 +35,7 @@ async function fetchWind(force){
   const url = 'https://api.open-meteo.com/v1/forecast'
     + '?latitude=' + pts.map(p => p.lat.toFixed(4)).join(',')
     + '&longitude=' + pts.map(p => p.lng.toFixed(4)).join(',')
-    + `&current=${vars}&hourly=${vars},temperature_2m,precipitation,precipitation_probability,weather_code,is_day,visibility,relative_humidity_2m,dew_point_2m&forecast_days=3&timeformat=unixtime&timezone=auto&wind_speed_unit=kmh`;
+    + `&current=${vars}&hourly=${vars},temperature_2m,precipitation,precipitation_probability,weather_code,is_day,cloud_cover,visibility,relative_humidity_2m,dew_point_2m&forecast_days=3&timeformat=unixtime&timezone=auto&wind_speed_unit=kmh`;
   $('#bRefresh').disabled = true;
   try {
     const r = await fetch(url);
@@ -48,7 +48,7 @@ async function fetchWind(force){
       at: Date.now(), pts, times, start,
       cur: j.map(x => ({s:x.current.wind_speed_10m, d:x.current.wind_direction_10m, g:x.current.wind_gusts_10m})),
       h: j.map(x => ({s:x.hourly.wind_speed_10m, d:x.hourly.wind_direction_10m, g:x.hourly.wind_gusts_10m})),
-      wx: j.map(x => ({t:x.hourly.temperature_2m, p:x.hourly.precipitation, pp:x.hourly.precipitation_probability, c:x.hourly.weather_code, day:x.hourly.is_day, vis:x.hourly.visibility, rh:x.hourly.relative_humidity_2m, dew:x.hourly.dew_point_2m, ws:x.hourly.wind_speed_10m}))
+      wx: j.map(x => ({t:x.hourly.temperature_2m, p:x.hourly.precipitation, pp:x.hourly.precipitation_probability, c:x.hourly.weather_code, day:x.hourly.is_day, cl:x.hourly.cloud_cover, vis:x.hourly.visibility, rh:x.hourly.relative_humidity_2m, dew:x.hourly.dew_point_2m, ws:x.hourly.wind_speed_10m}))
     };
     lastBoundsKey = key;
     const max = Math.min(48, times.length - start - 1);
@@ -253,7 +253,7 @@ function resetCanvas(){
   cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
   layerPos = map.containerPointToLayerPoint([0, 0]);
   L.DomUtil.setPosition(cv, layerPos);
-  const n = Math.min(450, Math.round(W * H / 4500));
+  const n = Math.min(380, Math.round(W * H / 5500));
   parts = Array.from({length:n}, () => { const p = spawn({}); p.age = Math.random() * p.life; return p; });
   cv.style.display = '';
 }
@@ -263,6 +263,20 @@ resetCanvas();
 $('#cParts').onchange = () => { pane.style.display = $('#cParts').checked ? '' : 'none'; };
 
 const K = 0.05; // px pro Frame je km/h
+// Pfeil je Windstärkefarbe, einmal vorgezeichnet: helle Spitze, Schaft blendet nach hinten aus
+const SL = 64, SH = 14;
+const SCHWEIF = ['242,247,238', '255,209,102', '255,123,74'].map(rgb => {
+  const c = document.createElement('canvas'); c.width = SL * 2; c.height = SH * 2;
+  const g = c.getContext('2d'); g.scale(2, 2); g.lineJoin = 'round';
+  const x = SL - 2, y = SH / 2;
+  const schaft = g.createLinearGradient(0, 0, x - 8, 0);
+  schaft.addColorStop(0, `rgba(${rgb},0)`); schaft.addColorStop(1, `rgba(${rgb},1)`);
+  const spitze = () => { g.beginPath(); g.moveTo(x, y); g.lineTo(x - 13, y - 5.5); g.lineTo(x - 9, y); g.lineTo(x - 13, y + 5.5); g.closePath(); };
+  g.fillStyle = schaft; g.beginPath(); g.moveTo(0, y); g.lineTo(x - 8, y - 1.8); g.lineTo(x - 8, y + 1.8); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 2.4; spitze(); g.stroke();
+  g.fillStyle = `rgb(${rgb})`; spitze(); g.fill();
+  return c;
+});
 function frame(){
   requestAnimationFrame(frame);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -280,15 +294,11 @@ function frame(){
     if (p.x < -20 || p.y < -20 || p.x > W + 20 || p.y > H + 20) { spawn(p); continue; }
     const a = Math.min(1, p.age / 18, (p.life - p.age) / 18);
     if (a <= 0) continue;
-    const ang = Math.atan2(p.dy, p.dx);
-    const len = 7 + Math.min(p.s, 40) * 0.18, hd = 4;
-    const cx = Math.cos(ang), sy = Math.sin(ang);
-    const tx = p.x - cx * len, ty = p.y - sy * len;
-    const h1x = p.x - Math.cos(ang - 0.55) * hd, h1y = p.y - Math.sin(ang - 0.55) * hd;
-    const h2x = p.x - Math.cos(ang + 0.55) * hd, h2y = p.y - Math.sin(ang + 0.55) * hd;
-    const path = () => { ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(p.x, p.y); ctx.moveTo(h1x, h1y); ctx.lineTo(p.x, p.y); ctx.lineTo(h2x, h2y); };
-    ctx.globalAlpha = a * .55; ctx.strokeStyle = '#000'; ctx.lineWidth = 3.2; path(); ctx.stroke();
-    ctx.globalAlpha = a; ctx.strokeStyle = p.s < 8 ? '#f2f7ee' : p.s < 20 ? '#ffd166' : '#ff7b4a'; ctx.lineWidth = 1.6; path(); ctx.stroke();
+    const ang = Math.atan2(p.dy, p.dx), c = Math.cos(ang) * dpr, si = Math.sin(ang) * dpr;
+    const len = 22 + Math.min(p.s, 40) * 0.5;
+    ctx.setTransform(c, si, -si, c, p.x * dpr, p.y * dpr);
+    ctx.globalAlpha = a;
+    ctx.drawImage(SCHWEIF[p.s < 8 ? 0 : p.s < 20 ? 1 : 2], -len, -SH / 2, len + 2, SH);
   }
   ctx.globalAlpha = 1;
 }

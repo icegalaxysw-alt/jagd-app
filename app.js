@@ -21,6 +21,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- Updates: Neuerungen für die Nutzer ---------- */
 // Bei jeder Veröffentlichung mit sichtbarer Neuerung oben ergänzen: {v:46, datum:'21.12.2026', text:'…'} (keine Namen, Repo ist öffentlich)
 const UPDATES = [
+  {v:72, datum:'27.12.2026', text:'Der Witterungskegel zeigt jetzt nur noch die Richtung und verblasst nach außen, er ist keine Reichweite. Bei wenig Wind siehst du einen Kreis, in ruhigen, klaren Nächten am Hang zusätzlich einen blauen Pfeil hangabwärts. Sitze im Wald oder nah am Waldrand sind als „unsicher“ markiert; dafür gehen die Sitzpositionen an den Kartendienst Overpass (OpenStreetMap). Unter „Bearbeiten“ kannst du beim Sitz eintragen, wohin die Luft zog (bleibt nur auf deinem Gerät). Die Windpfeile sehen neu aus, der Hinweistext steckt hinter dem ⓘ.'},
   {v:56, datum:'26.12.2026', text:'Neu unter „Mehr“: Jagdplanung. Dort siehst du für jeden Monat, welches Wild sich am meisten lohnt und warum, ob du besser früh, spät oder nachts ansitzt und was gerade Schonzeit hat.'},
   {v:47, datum:'21.12.2026', text:'Das Windfeld unten ist jetzt niedriger, dadurch siehst du mehr von der Karte.'},
   {v:46, datum:'21.12.2026', text:'Neu: Unten rechts auf „Regenkarte“ tippen öffnet die Regenvorschau (Windy) für die Region. Daneben steht, ob Nebel zu erwarten ist.'}
@@ -43,7 +44,7 @@ updatesPunkt();
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js und ?v= bei den eigenen Dateien). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 71;
+const APP_VERSION = 72;
 const VERSION_TEXT = '1.' + APP_VERSION;   // so wird die Nummer angezeigt
 $('#ver').textContent = 'Version ' + VERSION_TEXT;
 // Das Handy bitten, die gespeicherten Daten (Strecke mit Fotos) nicht von sich aus zu löschen

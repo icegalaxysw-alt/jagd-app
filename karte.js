@@ -231,12 +231,26 @@ function standPopup(s, m){
     <label>Typ<select name="t">${Object.entries(TYPES).map(([k,v]) => `<option value="${k}">${v.l}</option>`).join('')}</select></label>
     <label>Notiz<textarea name="o" rows="2" placeholder="z. B. Wechsel von Nordost, gut bei W-Wind"></textarea></label>
     <div class="wd"></div>
+    <label>Luft zog nach (nur auf diesem Gerät)<select name="b"><option value="">– wählen –</option>${['N','NO','O','SO','S','SW','W','NW'].map((r, i) => `<option value="${i * 45}">${r}</option>`).join('')}</select></label>
+    <button class="bweg" type="button">Beobachtungen dieses Sitzes löschen</button>
     <div class="row"><span class="hint">Verschieben: Sitz ziehen</span><button class="del" type="button">Entfernen</button></div>`;
   const n = el.querySelector('[name=n]'), t = el.querySelector('[name=t]'), o = el.querySelector('[name=o]');
   n.value = s.name; t.value = s.type; o.value = s.note;
   const upd = () => { s.name = n.value; s.type = t.value; s.note = o.value; touch('stand', s); m.setIcon(standIcon(s)); };
   n.oninput = upd; t.onchange = upd; o.oninput = upd;
   popupWd = el.querySelector('.wd');
+  const b = el.querySelector('[name=b]');
+  b.onchange = () => {
+    if (b.value === '' || !field) return;
+    const w = sample(s.lat, s.lng);
+    if (w.s < FLAUTE_KMH) toast('Flaute: nicht gespeichert, ohne Windrichtung kein Vergleich.', 4000);
+    else {
+      (beob[s.id] = beob[s.id] || []).push({nach:+b.value, wd:Math.round(w.d), t:Date.now()});
+      saveBeob(); drawCones(); toast(`Gespeichert zu Wind aus ${dirName(w.d)} (${timeLabel(tIdx)}).`, 4000);
+    }
+    b.value = '';
+  };
+  el.querySelector('.bweg').onclick = () => { delete beob[s.id]; saveBeob(); drawCones(); toast('Beobachtungen gelöscht.'); };
   armButton(el.querySelector('.del'), 'Wirklich entfernen?', () => {
     m.closePopup(); removeStand(s); touch('stand', s, true);
     toast(`„${s.name || 'Sitz'}“ entfernt.`);
@@ -255,19 +269,143 @@ function offset(lat, lng, bearing, m){
   const b = bearing * D2R;
   return [lat + m * Math.cos(b) / 111320, lng + m * Math.sin(b) / (111320 * Math.cos(lat * D2R))];
 }
+// Reine Darstellungsgrößen: Für eine Reichweite der Witterung gibt es keinen Beleg, deshalb feste Länge und weicher Rand.
+const FLAUTE_KMH = 5, KEGEL_M = 350, FLAUTE_M = 150, HANG_GRAD = 2, STUFEN = 10;
+// Hangabwind entsteht in windschwachen, wolkenarmen Nächten; die beiden Grenzwerte sind selbst gewählt
+const HANG_WIND_KMH = 10, HANG_WOLKEN = 50;
+const DUFT = {pmIgnore:true, interactive:false, stroke:false, fillColor:'#ff9a2e', fillOpacity:.085};
+
+// Hangrichtung je Sitz aus vier Höhenpunkten im Abstand von 150 m (Open-Meteo, Raster ca. 90 m)
+let slopes = {};
+try { slopes = JSON.parse(localStorage.getItem('rw.hang') || '{}'); } catch(e) {}
+const slopeAsked = new Set();
+const slopeKey = s => (+s.lat).toFixed(5) + ',' + (+s.lng).toFixed(5);
+async function fetchSlopes(stands){
+  const open = stands.filter(s => !slopes[slopeKey(s)] && !slopeAsked.has(slopeKey(s))).slice(0, 25); // max. 100 Punkte je Abruf
+  if (!open.length) return;
+  open.forEach(s => slopeAsked.add(slopeKey(s)));
+  const pts = open.flatMap(s => [0, 90, 180, 270].map(b => offset(+s.lat, +s.lng, b, 150))); // N, O, S, W
+  try {
+    const r = await fetch('https://api.open-meteo.com/v1/elevation?latitude=' + pts.map(p => p[0].toFixed(5)).join(',')
+      + '&longitude=' + pts.map(p => p[1].toFixed(5)).join(','));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const h = (await r.json()).elevation;
+    open.forEach((s, i) => {
+      const [n, o, so, w] = h.slice(i * 4, i * 4 + 4);
+      const dx = (o - w) / 300, dy = (n - so) / 300;
+      slopes[slopeKey(s)] = {fall:(Math.atan2(-dx, -dy) / D2R + 360) % 360, grad:Math.atan(Math.hypot(dx, dy)) / D2R};
+    });
+    try { localStorage.setItem('rw.hang', JSON.stringify(slopes)); } catch(e) {}
+    drawCones();
+  } catch(e) {
+    console.error(e);
+    setTimeout(() => open.forEach(s => slopeAsked.delete(slopeKey(s))), 60e3); // später erneut versuchen
+  }
+}
+
+/* Waldhinweis aus OpenStreetMap (Overpass). WALD_M ist selbst gewählt. */
+const WALD_M = 50;
+let woods = {};
+try { woods = JSON.parse(localStorage.getItem('rw.wald') || '{}'); } catch(e) {}
+let woodBusy = false, woodPause = 0;
+async function fetchWoods(stands){
+  if (woodBusy || Date.now() < woodPause) return;
+  const open = stands.filter(s => woods[slopeKey(s)] === undefined).slice(0, 20);
+  if (!open.length) return;
+  woodBusy = true;
+  const q = '[out:json][timeout:60];' + open.map(s => {
+    const p = (+s.lat).toFixed(5) + ',' + (+s.lng).toFixed(5);
+    const near = ['way', 'rel'].map(t => ['"landuse"="forest"', '"natural"="wood"'].map(f => `${t}(around:${WALD_M},${p})[${f}];`).join('')).join('');
+    return `is_in(${p})->.a;(area.a["landuse"="forest"];area.a["natural"="wood"];${near});out count;`;
+  }).join('');
+  try {
+    const r = await fetch('https://overpass-api.de/api/interpreter', {method:'POST', body:new URLSearchParams({data:q})});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    const counts = (j.elements || []).filter(x => x.type === 'count');
+    if (j.remark || counts.length !== open.length) throw new Error(j.remark || 'Antwort unvollständig');
+    open.forEach((s, i) => woods[slopeKey(s)] = +counts[i].tags.total > 0);
+    try { localStorage.setItem('rw.wald', JSON.stringify(woods)); } catch(e) {}
+  } catch(e) {
+    console.error(e);
+    woodPause = Date.now() + 60e3; // später erneut versuchen
+  }
+  woodBusy = false;
+  drawCones();
+}
+
+/* Eigene Beobachtungen, nur in diesem Browser. BEOB_GRAD ist selbst gewählt. */
+const BEOB_GRAD = 30;
+let beob = {};
+try { beob = JSON.parse(localStorage.getItem('rw.beob') || '{}'); } catch(e) {}
+function saveBeob(){ try { localStorage.setItem('rw.beob', JSON.stringify(beob)); } catch(e) {} }
+const winkel = (a, b) => Math.abs((a - b + 540) % 360 - 180);
+const passendeBeob = (s, w) => (beob[s.id] || []).slice().reverse().find(o => winkel(o.wd, w.d) <= BEOB_GRAD);
+
+function arrow(s, bearing, len, style){
+  const tip = offset(+s.lat, +s.lng, bearing, len);
+  L.polyline([[s.lat, s.lng], tip], style).addTo(coneGroup);
+  L.polyline([offset(tip[0], tip[1], bearing + 150, 35), tip, offset(tip[0], tip[1], bearing - 150, 35)], {...style, dashArray:null}).addTo(coneGroup);
+}
+
+const scentNote = L.control({position:'topleft'});
+scentNote.onAdd = () => { // zugeklappt nur ⓘ, Tipp öffnet und schließt den Text
+  const el = L.DomUtil.create('div', 'scentNote');
+  el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Hinweis zur Witterung'); el.tabIndex = 0;
+  L.DomEvent.disableClickPropagation(el);
+  el.onclick = () => el.classList.toggle('offen');
+  el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } };
+  return el;
+};
+scentNote.addTo(map);
+function setScentNote(html){
+  const el = scentNote.getContainer();
+  el.innerHTML = '<i>ⓘ</i><span>' + html + '</span>'; el.hidden = !html;
+}
+coneGroup.on('remove', () => scentNote.getContainer().hidden = true); // z. B. in der Drückjagdansicht
+coneGroup.on('add', () => drawCones());
+
 function drawCones(){
   coneGroup.clearLayers();
-  if (!field || !$('#cCones').checked) return;
+  if (!field || !$('#cCones').checked || !state.stands.length) return setScentNote('');
+  const hour = wind.start + tIdx, night = wind.wx[0].day[hour] === 0, clear = wind.wx[0].cl[hour] < HANG_WOLKEN;
+  let calm = false, arrows = false, forest = false, seen = false;
   for (const s of state.stands){
     const w = sample(s.lat, s.lng);
     const to = (w.d + 180) % 360;
-    const half = w.s < 5 ? 45 : w.s < 12 ? 28 : 18; // schwacher Wind = Witterung streut mehr
-    const len = 300 + Math.min(w.s, 30) * 8;
-    const pts = [[s.lat, s.lng]];
-    for (let a = -half; a <= half; a += half / 6) pts.push(offset(s.lat, s.lng, to + a, len));
-    L.polygon(pts, {pmIgnore:true, interactive:false, stroke:true, weight:2, color:'#d9893b',
-      fillColor:'#d9893b', fillOpacity:.3, dashArray:'5 4'}).addTo(coneGroup);
+    const half = w.s < 12 ? 28 : 18;
+    const unsicher = woods[slopeKey(s)] === true;
+    const duft = unsicher ? {...DUFT, fillOpacity:DUFT.fillOpacity / 2} : DUFT;
+    if (unsicher){
+      forest = true;
+      L.marker(offset(+s.lat, +s.lng, w.s < FLAUTE_KMH ? 0 : to, 110), {pmIgnore:true, interactive:false,
+        icon:L.divIcon({className:'unsicher', iconSize:[56,14], iconAnchor:[28,7], html:'unsicher'})}).addTo(coneGroup);
+    }
+    for (let i = 1; i <= STUFEN; i++){ // übereinander gelegte Stufen = nach außen verblassend
+      if (w.s < FLAUTE_KMH) { calm = true; L.circle([s.lat, s.lng], {...duft, radius:FLAUTE_M * i / STUFEN}).addTo(coneGroup); continue; }
+      const pts = [[s.lat, s.lng]];
+      for (let k = -6; k <= 6; k++) pts.push(offset(+s.lat, +s.lng, to + half * k / 6, KEGEL_M * i / STUFEN));
+      L.polygon(pts, duft).addTo(coneGroup);
+    }
+    const hang = slopes[slopeKey(s)];
+    if (night && clear && w.s < HANG_WIND_KMH && hang && hang.grad >= HANG_GRAD){
+      arrows = true;
+      arrow(s, hang.fall, 160, {pmIgnore:true, interactive:false, color:'#49b6ff', weight:4});
+    }
+    const o = w.s >= FLAUTE_KMH && passendeBeob(s, w);
+    if (o){
+      seen = true;
+      arrow(s, o.nach, 200, {pmIgnore:true, interactive:false, color:'#e056ff', weight:4, dashArray:'8 7'});
+    }
   }
+  setScentNote('<b>Witterung: Richtung, keine Reichweite.</b>'
+    + (calm ? ' Flaute (Kreis): kann in jede Richtung ziehen.' : '')
+    + (arrows ? ' Blauer Pfeil: ruhige, klare Nacht, Kaltluft fließt hangabwärts.' : '')
+    + (seen ? ' Violetter Pfeil: deine Beobachtung bei ähnlichem Wind.' : '')
+    + (forest ? ' Blass und „unsicher“: Sitz im Wald oder nah am Waldrand (laut OpenStreetMap).' : '')
+    + '<br>Im Wald und am Waldrand: schwächer, unstet, am Rand auch gegenläufig.');
+  if (night && clear) fetchSlopes(state.stands);
+  fetchWoods(state.stands);
 }
 $('#cCones').onchange = drawCones;
 
