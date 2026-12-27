@@ -58,18 +58,42 @@ function drallFuer(daten, modell, kal){
   const l = daten && daten.laeufe.find(x => x.modell_id === modell && x.kaliber === kal);
   return l ? zollText(l.drall_mm) : '';
 }
+// Längen von sellier-bellot.cz nicht verwenden: dasselbe Geschoss steht dort je Kaliber mit anderer Länge, teils kürzer als physikalisch möglich
+const laengeVon = m => /^sellier-bellot/i.test(m.laenge_quelle || '') ? {laenge_mm:null, ohne_spitze_mm:null} : m;
 const muniWerte = m => ({gewicht:komma(m.gewicht_g), v0:komma(m.v0, 0), messlauf:komma(m.messlauf_mm, 0),
-  bauart:m.bleifrei ? 'frei' : 'blei', laenge:komma(m.laenge_mm), ohne:komma(m.ohne_spitze_mm)});
-if (typeof window === 'undefined') { module.exports = {stabilitaet, noetigerDrall, schaetzeLaenge, v0Lauf, stufe, drallMm, zahl, KALIBER, zollText, kaliberFuer, drallFuer, muniWerte}; return; }
+  bauart:m.bleifrei ? 'frei' : 'blei', laenge:komma(laengeVon(m).laenge_mm), ohne:komma(laengeVon(m).ohne_spitze_mm)});
+/* ---------- Top 10 ----------
+   Nur Sorten mit V0. Sicher heißt: auch bei der ungünstigsten Geschosslänge stabil (Wert ab 1,5).
+   E0 aus Gewicht und V0 laut Hersteller, ohne Umrechnung auf den eigenen Lauf: Der Messlauf fehlt bei vielen Sorten. */
+const energie = m => .5 * m.gewicht_g / 1000 * m.v0 ** 2;
+// Übungs-, Scheiben- und Kinopatronen, erkannt am Namen
+const keineJagd = m => !/match[ -]jagd/i.test(m.sorte)
+  && /cineshot|screen|vollmantel|fmj|match|target|biathlon|training|trainhunt|hpbt|\botm\b|scenar|\bclub\b|standard velocity|DS-1|ID-1|LR-1/i.test(m.sorte);
+// [ungünstigster, günstigster] Stabilitätswert; ohne bekannte Geschosslänge eine Spanne
+function muniSg(m, {drall, lauf, temp = 15}){
+  const kaliber = KALIBER[m.kaliber][0], gewicht = +m.gewicht_g, v = v0Lauf(+m.v0, +m.messlauf_mm, lauf), {laenge_mm, ohne_spitze_mm} = laengeVon(m);
+  const sg = (laenge_mm ? [+laenge_mm] : schaetzeLaenge(gewicht, kaliber, m.bleifrei))
+    .map(laenge => stabilitaet({gewicht, kaliber, laenge, ohneSpitze:+ohne_spitze_mm || undefined, drall, v, temp}));
+  return [Math.min(...sg), Math.max(...sg)];
+}
+// Zuerst sicher stabile Sorten (sicher), dann bis zur Anzahl solche, bei denen es an der unbekannten Geschosslänge hängt
+function topMuni(muni, {kal, drall, lauf, temp, frei = false, alle = false, nach = 'e0'}, anzahl = 10){
+  return muni.filter(m => m.kaliber === kal && +m.v0 > 0 && (!frei || m.bleifrei) && (alle || !keineJagd(m)))
+    .map(m => { const [sg, best] = muniSg(m, {drall, lauf, temp}); return {m, e0:energie(m), sg, best, sicher:sg >= 1.5}; })
+    .filter(x => x.sicher || (x.sg >= 1 && x.best >= 1.5))
+    .sort((a, b) => b.sicher - a.sicher || b[nach] - a[nach] || b.sg - a.sg || a.m.id.localeCompare(b.m.id)).slice(0, anzahl);
+}
+if (typeof window === 'undefined') { module.exports = {stabilitaet, noetigerDrall, schaetzeLaenge, v0Lauf, stufe, drallMm, zahl, KALIBER, zollText, kaliberFuer, drallFuer, muniWerte, keineJagd, muniSg, topMuni}; return; }
 
 const RW = window.RW;
 if (!RW) return;
-const {sb, esc} = RW;
+const {sb, esc, toast} = RW;
 const $ = s => document.querySelector(s);
 
 /* ---------- Speicher (nur dieses Gerät) ---------- */
 const LS = 'revierwaffen.v1';
-const LEER = () => ({user:null, admin:false, daten:null, r:{kal:'.308 Win', drall:'11', bauart:'blei', temp:'15'}});
+// fav: gespeicherte Munition (IDs), favOffen: noch nicht hochgeladene Änderungen {id: true = speichern, false = entfernen}
+const LEER = () => ({user:null, admin:false, daten:null, fav:[], favOffen:{}, top:{nach:'e0', frei:false, alle:false}, r:{kal:'.308 Win', drall:'11', bauart:'blei', temp:'15'}});
 let W = LEER();
 try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.r) W = Object.assign(W, s); } catch(e) {}
 if (zahl(W.r.drall) >= 30) W.r.drall = zollText(zahl(W.r.drall));   // Stand aus Version 57 stand in mm
@@ -95,6 +119,12 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   #wfErg{border:2px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel2);margin-top:14px}
   #wfErg b{display:block;font:700 20px/1.2 var(--tf)}
   #waffen .gruen{border-color:#6fae5c}#waffen .gelb{border-color:#e0c040}#waffen .orange{border-color:#e08a3a}#waffen .rot{border-color:#e05a4a}
+  #waffen .wf-z{display:flex;align-items:stretch;gap:8px;margin:8px 0}
+  #waffen .wf-z button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:10px;font:15px/1.3 var(--uf);min-height:48px;cursor:pointer}
+  #waffen .wf-n{flex:1;min-width:0;padding:8px 10px;text-align:left}
+  #waffen .wf-n small{display:block;color:var(--muted);font-size:13px}
+  #waffen .wf-z .wf-s{flex:none;width:48px;font-size:22px;color:var(--muted)}
+  #waffen .wf-z .wf-s[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
 </style>`);
 const feld = (n, l, extra = '', im = 'decimal') => `<label>${l}<input data-f="${n}" type="text" inputmode="${im}" autocomplete="off" ${extra}></label>`;
 document.body.insertAdjacentHTML('beforeend', `<div id="waffen" class="ov" hidden><div class="sh" role="dialog" aria-modal="true" aria-labelledby="wfTitel">
@@ -110,7 +140,7 @@ document.body.insertAdjacentHTML('beforeend', `<div id="waffen" class="ov" hidde
     <div class="b"><input type="range" data-r="lauf" min="300" max="750" step="5" aria-label="Lauflänge in mm"></div></div>
   <h3>Geschoss</h3><div class="wf-g">
     <label>Munition: Hersteller<select data-f="mher"></select></label><label>Sorte<select data-f="muni"></select></label>
-    <p class="b wf-m" id="wfMuni"></p>
+    <p class="b wf-m" id="wfMuni"></p><div class="b" id="wfWahl"></div>
     ${feld('gewicht', 'Gewicht (g)', 'placeholder="z. B. 11,7"')}
     ${feld('v0', 'V0 laut Packung (m/s)', 'placeholder="z. B. 820"')}
     <label>Bauart<select data-f="bauart"><option value="blei">mit Bleikern</option><option value="frei">bleifrei</option></select></label>
@@ -122,6 +152,12 @@ document.body.insertAdjacentHTML('beforeend', `<div id="waffen" class="ov" hidde
   <h3>Wetter</h3><div class="wf-g">${feld('temp', 'Temperatur (°C)', '', 'text')}
     <div><input type="range" data-r="temp" min="-20" max="35" step="1" aria-label="Temperatur in Grad Celsius"></div></div>
   <div id="wfErg" aria-live="polite"></div>
+  <h3 id="wfTopT">Top 10</h3>
+  <label>Sortieren nach<select data-t="nach"><option value="e0">Energie an der Mündung</option><option value="sg">Reserve beim Drall</option></select></label>
+  <label class="wf-h"><input type="checkbox" data-t="frei">Nur bleifrei</label>
+  <label class="wf-h"><input type="checkbox" data-t="alle">Auch Übungs- und Scheibenmunition</label>
+  <div id="wfTop"></div>
+  <h3>Gespeicherte Munition</h3><div id="wfFav"></div>
   <p class="wf-m">Der Rechner ersetzt kein Probeschießen. Ob die Munition für deine Waffe und das Wild zugelassen ist, prüft er nicht.</p>
   <p class="wf-m">Geschosslängen: Data from BallisticCalculator.com (https://ballisticcalculator.com/data), CC BY 4.0</p>
 </div></div>`);
@@ -149,6 +185,7 @@ function lesen(){
   return {x, f};
 }
 function rechnen(){
+  topZeigen();
   const {x, f} = lesen(), erg = $('#wfErg'), kurz = $('#wfKurz');
   kurz.textContent = kurz.className = '';
   const m = W.daten && W.daten.modelle.find(x => x.id === W.r.modell);
@@ -171,6 +208,68 @@ function rechnen(){
     <p>Für 1,5 nötig: Drall 1:${f1(Math.floor(noetigerDrall(lang) / ZOLL * 10) / 10)} oder schneller (kleinere Zahl)</p>
     ${v !== x.v0 ? `<p>V0 aus deinem Lauf: etwa ${f1(v, 0)} m/s, gerechnet mit 2,5 m/s je cm</p>` : ''}
     ${x.laenge ? '' : `<p class="wf-m">Geschosslänge grob geschätzt: ${f1(laengen[0], 0)} bis ${f1(laengen[1], 0)} mm.</p>`}`;
+}
+/* ---------- Top 10 und gespeicherte Munition ---------- */
+const zeile = (m, platz, info) => { const an = W.fav.includes(m.id), name = `${m.hersteller} ${m.sorte}`;
+  return `<div class="wf-z"><button type="button" class="wf-n" data-nimm="${esc(m.id)}">${platz ? platz + '. ' : ''}${esc(name)}${m.bleifrei ? ' (bleifrei)' : ''}<small>${esc(info)}</small></button>
+    <button type="button" class="wf-s" data-stern="${esc(m.id)}" aria-pressed="${an}" aria-label="${esc(name)} ${an ? 'nicht mehr speichern' : 'speichern'}">${an ? '★' : '☆'}</button></div>`; };
+const e0Text = m => +m.v0 ? `E0 ${f1(energie(m), 0)} J · V0 ${f1(+m.v0, 0)} m/s` : 'V0 fehlt';
+function topZeigen(){
+  const muni = W.daten ? W.daten.muni : [], t = W.top, drall = drallMm(W.r.drall), lauf = zahl(W.r.lauf), temp = zahl(W.r.temp);
+  box.querySelectorAll('[data-t]').forEach(e => { if (e.type === 'checkbox') e.checked = !!t[e.dataset.t]; else e.value = t[e.dataset.t]; });
+  $('#wfTopT').textContent = `Top 10 in ${W.r.kal}`;
+  const wahl = muni.find(m => m.id === W.r.muni), an = wahl && W.fav.includes(wahl.id);
+  $('#wfWahl').innerHTML = wahl ? `<div class="wf-z"><button type="button" class="wf-n" data-stern="${esc(wahl.id)}" aria-pressed="${an}">${an ? '★ Gespeichert' : '☆ Diese Munition speichern'}</button></div>` : '';
+  const ok = drall >= 100 && drall <= 760;
+  const top = ok ? topMuni(muni, {kal:W.r.kal, drall, lauf:lauf >= 200 && lauf <= 900 ? lauf : NaN, temp:temp >= -40 && temp <= 50 ? temp : 15, ...t}) : [];
+  $('#wfTop').innerHTML = !muni.length ? '<p>Die Munitionsliste wird mit Internet geladen.</p>' : !ok ? '<p>Trage zuerst den Drall ein.</p>'
+    : (top.length ? top.map((x, i) => zeile(x.m, i + 1, `${e0Text(x.m)} · ${x.sicher ? 'passt' : 'noch unklar'}, Stabilität ${f1(x.sg, 2)}${x.best > x.sg ? ' bis ' + f1(x.best, 2) : ''}`)).join('') : '<p>Keine passende Sorte mit bekannter V0 gefunden.</p>')
+      + `<p class="wf-m">„Passt“: laut Rechnung stabil, ab 1,5. „Noch unklar“: Die Geschosslänge ist unbekannt, miss sie und trage sie oben ein. Sorten ohne V0 fehlen. E0 ist aus Gewicht und V0 der Quelle berechnet, nicht für deinen Lauf. Die Reihenfolge sagt nichts über Präzision oder Wirkung im Wild. Übungsmunition wird nur am Namen erkannt.</p>`;
+  const fav = W.fav.map(id => muni.find(m => m.id === id)).filter(Boolean)
+    .sort((a, b) => a.kaliber.localeCompare(b.kaliber, 'de', {numeric:true}) || a.hersteller.localeCompare(b.hersteller, 'de') || a.sorte.localeCompare(b.sorte, 'de', {numeric:true}));
+  const weg = muni.length ? W.fav.length - fav.length : 0;
+  $('#wfFav').innerHTML = (fav.map(m => zeile(m, 0, `${m.kaliber} · ${e0Text(m)}`)).join('') || (weg ? '' : '<p class="wf-m">Noch nichts gespeichert. Tippe bei einer Sorte auf den Stern.</p>'))
+    + (weg ? `<p class="wf-m">${weg} gespeicherte Sorte(n) stehen nicht mehr in der Munitionsliste.</p>` : '')
+    + (Object.keys(W.favOffen).length ? '<p class="wf-m">Noch nicht hochgeladen, bisher nur auf diesem Gerät.</p>' : '');
+}
+let favLauf = false;
+async function favSync(){
+  if (!sb || !W.admin || !navigator.onLine || favLauf) return;
+  favLauf = true;
+  const id = W.user, t = () => sb.from('munition_favoriten');
+  try {
+    for (const [m, an] of Object.entries(W.favOffen)) {
+      const {error} = await (an ? t().upsert({user_id:id, munition_id:m}, {onConflict:'user_id,munition_id', ignoreDuplicates:true}) : t().delete().eq('user_id', id).eq('munition_id', m));
+      if (error || W.user !== id) return;       // bleibt vorgemerkt, nächster Versuch beim Öffnen oder online
+      if (W.favOffen[m] === an) delete W.favOffen[m];
+      save();
+    }
+    const {data, error} = await t().select('munition_id').eq('user_id', id);
+    if (error || W.user !== id) return;
+    const s = new Set(data.map(x => x.munition_id));
+    for (const [m, an] of Object.entries(W.favOffen)) an ? s.add(m) : s.delete(m);   // während des Ladens geändert
+    W.fav = [...s]; save();
+  } finally {
+    favLauf = false;
+    if (!box.hidden) topZeigen();
+  }
+}
+function stern(id){
+  const an = !W.fav.includes(id);
+  W.fav = an ? [...W.fav, id] : W.fav.filter(x => x !== id);
+  W.favOffen[id] = an;
+  save(); topZeigen(); toast(an ? 'Munition gespeichert.' : 'Nicht mehr gespeichert.');
+  favSync();
+}
+function nimm(id){
+  const m = W.daten && W.daten.muni.find(x => x.id === id);
+  if (!m) return;
+  if (W.r.kal !== m.kaliber) {
+    if (!kaliberFuer(W.daten, W.r.modell).includes(m.kaliber)) W.r.her = W.r.modell = '';
+    W.r.kal = m.kaliber; W.r.drall = drallFuer(W.daten, W.r.modell, m.kaliber);
+  }
+  Object.assign(W.r, muniWerte(m), {mher:m.hersteller, muni:m.id});
+  save(); fuellen(); rechnen(); $('#wfErg').scrollIntoView({block:'center'});
 }
 const regler = n => n === 'drall' ? drallMm(W.r.drall) / ZOLL : zahl(W.r[n]);
 const sel = n => box.querySelector(`select[data-f="${n}"]`);
@@ -195,7 +294,7 @@ function listen(){
   optionen('sdher', einmal(d.sd.map(s => s.hersteller)), 'nicht angegeben');
   optionen('sdmodell', nachName(d.sd.filter(s => s.hersteller === r.sdher), 'modell'), r.sdher ? 'Modell wählen' : '–');
   const m = d.muni.find(x => x.id === r.muni), s = d.sd.find(x => x.id === r.sdmodell);
-  $('#wfMuni').textContent = m ? `Quelle: ${m.quelle}, Stand ${m.stand}.${m.v0 ? '' : ' V0 fehlt, bitte eintragen.'}${m.laenge_mm ? '' : ' Geschosslänge unbekannt.'}`
+  $('#wfMuni').textContent = m ? `Quelle: ${m.quelle}, Stand ${m.stand}.${m.v0 ? '' : ' V0 fehlt, bitte eintragen.'}${laengeVon(m).laenge_mm ? '' : ' Geschosslänge unbekannt.'}`
     : W.daten ? '' : 'Die Auswahllisten werden beim ersten Öffnen mit Internet geladen.';
   $('#wfSd').hidden = !r.sd;
   $('#wfSdQ').textContent = s ? `${s.hinweis ? s.hinweis + '. ' : ''}Quelle: ${s.quelle}` : '';
@@ -209,7 +308,8 @@ function fuellen(){
 const FELDER_MUNI = ['gewicht', 'v0', 'messlauf', 'laenge', 'ohne'];
 const muniWeg = () => { if (W.r.muni) FELDER_MUNI.forEach(n => { W.r[n] = ''; }); W.r.muni = ''; };
 box.addEventListener('input', e => {
-  const {f, r} = e.target.dataset;
+  const {f, r, t} = e.target.dataset;
+  if (t) { W.top[t] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; save(); topZeigen(); return; }
   if (!f && !r) return;
   const wert = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   if (r) { W.r[r] = r === 'drall' ? komma(wert, 1) : wert; box.querySelector(`[data-f="${r}"]`).value = W.r[r]; }
@@ -236,6 +336,11 @@ box.addEventListener('input', e => {
   save(); rechnen();
 });
 const zu = () => { box.hidden = true; };
+box.addEventListener('click', e => {
+  const s = e.target.closest('[data-stern]'), n = e.target.closest('[data-nimm]');
+  if (s) { const ort = '#' + s.closest('[id]').id, id = s.dataset.stern; stern(id); const neu = box.querySelector(`${ort} [data-stern="${CSS.escape(id)}"]`); if (neu) neu.focus({preventScroll:true}); }
+  if (n) nimm(n.dataset.nimm);
+});
 box.addEventListener('click', e => { if (e.target === box || e.target.closest('[data-zu]')) zu(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) zu(); });
 
@@ -253,8 +358,10 @@ async function laden(){
 $('#bWaffen').onclick = () => {
   if (!W.admin) return;
   if (!KALIBER[W.r.kal]) W.r = LEER().r;
+  const m = W.daten && W.daten.muni.find(x => x.id === W.r.muni);
+  if (m) Object.assign(W.r, muniWerte(m));      // gewählte Sorte auf den aktuellen Datenstand bringen
   RW.showMenu(false); fuellen(); rechnen(); box.hidden = false; box.querySelector('.sh').scrollTop = 0;
-  laden();
+  laden(); favSync();
 };
 async function rolle(){
   if (!sb || !W.user || !navigator.onLine) return;
@@ -262,7 +369,7 @@ async function rolle(){
   if (me.error || W.user !== id) return;      // offline oder Fehler: letzter bekannter Stand
   W.admin = !!me.data && me.data.rolle === 'admin';
   if (!W.admin) W.daten = null;
-  save(); gate(); laden();
+  save(); gate(); laden(); favSync();
 }
 if (sb) sb.auth.onAuthStateChange((ev, s) => setTimeout(() => {
   const id = s ? s.user.id : null;

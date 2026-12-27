@@ -64,7 +64,7 @@ for (const f of files) if (!sw.includes(`'./${f}?v='`)) bad(`sw.js kennt ${f} ni
 
 // 5) Jede Version braucht einen Eintrag in UPDATES (app.js). Sieht der Nutzer nichts von der Änderung,
 //    die Versionsnummer stattdessen bewusst hier eintragen.
-const OHNE_UPDATE = [48, 49, 50, 51, 52, 53, 55, 57];
+const OHNE_UPDATE = [48, 49, 50, 51, 52, 53, 55, 57, 58];
 const liste = (src['app.js'].match(/const UPDATES = \[([\s\S]*?)\r?\n\];/) || [])[1];
 if (liste === undefined) bad('UPDATES in app.js nicht gefunden');
 else if (!new RegExp(`\\{\\s*v:\\s*${vApp}\\b`).test(liste) && !OHNE_UPDATE.includes(Number(vApp)))

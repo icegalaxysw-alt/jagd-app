@@ -1,7 +1,7 @@
 /* Test der Drallformel: node waffen-test.js (läuft nicht in der App). Prüfwerte aus PLAN-Waffen.md, Abschnitt 3. */
 'use strict';
 const assert = require('assert');
-const {stabilitaet, noetigerDrall, schaetzeLaenge, v0Lauf, stufe, drallMm, zahl, KALIBER, zollText, kaliberFuer, drallFuer, muniWerte} = require('./waffen.js');
+const {stabilitaet, noetigerDrall, schaetzeLaenge, v0Lauf, stufe, drallMm, zahl, KALIBER, zollText, kaliberFuer, drallFuer, muniWerte, keineJagd, topMuni} = require('./waffen.js');
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok  ' + name); };
 const nah = (ist, soll, tol = .006) => assert.ok(Math.abs(ist - soll) <= tol, `${ist} statt ${soll}`);
@@ -49,4 +49,24 @@ test('Drall-Vorschlag: Modell, unbekannt, freie Eingabe', () => {
 test('Munition füllt die Felder, Fehlendes bleibt leer', () => assert.deepEqual(
   muniWerte({gewicht_g:'9.72', v0:914, messlauf_mm:610, bleifrei:false, laenge_mm:'30.56', ohne_spitze_mm:null}),
   {gewicht:'9,72', v0:'914', messlauf:'610', bauart:'blei', laenge:'30,56', ohne:''}));
+const M = (id, sorte, g, v0, extra = {}) => ({id, sorte, hersteller:'X', kaliber:'.308 Win', gewicht_g:String(g), v0:v0 && String(v0), messlauf_mm:null, bleifrei:false, laenge_mm:null, ohne_spitze_mm:null, ...extra});
+const LISTE = [M('a', 'Jagd', 9.7, 860), M('b', 'Jagd', 11.7, 800), M('c', 'Match', 11.7, 900), M('d', 'Jagd', 11.7, null), M('e', 'Frei', 9.7, 850, {bleifrei:true}),
+  M('f', 'Lang', 11.7, 900, {laenge_mm:'60'}), M('g', 'Anderes Kaliber', 11.7, 900, {kaliber:'.30-06'})];
+const ids = (o, n) => topMuni(LISTE, {kal:'.308 Win', drall:254, ...o}, n).map(x => x.m.id);
+test('Top 10: sichere zuerst, dann nach Energie, ohne fehlende V0, Instabile, Übung und andere Kaliber', () => assert.deepEqual(ids({}), ['a', 'e', 'b']));
+test('Top 10: bleifrei, Übungsmunition, Anzahl', () => {
+  assert.deepEqual(ids({frei:true}), ['e']); assert.deepEqual(ids({alle:true}), ['a', 'e', 'c', 'b']); assert.deepEqual(ids({}, 1), ['a']);
+});
+test('Top 10: nach Drall-Reserve absteigend, zu langsamer Drall ergibt nichts', () => {
+  const sg = topMuni(LISTE, {kal:'.308 Win', drall:254, nach:'sg'}).filter(x => x.sicher).map(x => x.sg); assert.deepEqual(sg, [...sg].sort((a, b) => b - a));
+  assert.deepEqual(ids({drall:600}), []);
+});
+test('Übungsmunition am Namen', () => {
+  for (const s of ['Cineshot 9,5 g', 'Vollmantel BT', 'ELD Match', 'Scenar-L OTM']) assert.ok(keineJagd({sorte:s}), s);
+  for (const s of ['Match-Jagd 10,9 g', 'Teilmantel', 'Subsonic HP', 'Evolution']) assert.ok(!keineJagd({sorte:s}), s);
+});
+test('Falsche Längen von Sellier & Bellot werden nicht benutzt', () => {
+  const m = M('s', 'eXergy', 11.7, 795, {bleifrei:true, laenge_mm:'25.9', laenge_quelle:'sellier-bellot.cz, Herstellerangabe'});
+  assert.equal(muniWerte(m).laenge, ''); assert.ok(!topMuni([m], {kal:'.308 Win', drall:279}).some(x => x.sicher));
+});
 console.log(`${n} Tests bestanden.`);
