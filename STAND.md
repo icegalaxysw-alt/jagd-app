@@ -1,12 +1,15 @@
-# Stand der Jagd-App (27.12.2026, Version 1.75)
+# Stand der Jagd-App (27.12.2026, Version 1.76)
 
 ## Letzter Schritt
-1.75 (27.12.): Hundeausbildung, Menü „Mehr“ in Gruppen, versteckte Menüeinträge wirklich versteckt.
+1.76 (27.12.): Revierbuch; Wind und Temperatur an den Ansitz-Beobachtungen. Am Handy noch nicht ausprobiert.
+
+Davor: 1.75 (27.12.): Hundeausbildung, Menü „Mehr“ in Gruppen, versteckte Menüeinträge wirklich versteckt.
 
 Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), eigene Beobachtungen je Sitz (30°, nur auf
 dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobiert.
 
 ## Erledigt
+- 1.76 (27.12.): Revierbuch (Tabelle `revierbuch`, nur eigene Zeilen); Wind und Temperatur an den Ansitz-Beobachtungen
 - 1.75 (27.12.): Hundeausbildung, Menü „Mehr“ in Gruppen, versteckte Menüeinträge wirklich versteckt
 - 1.74 (27.12.): private Ansitzplanung (nur freigeschaltetes Konto)
 - 1.73 (27.12.): Wort „unsicher“ am Witterungskegel entfernt
@@ -54,6 +57,7 @@ Reihenfolge noch nicht festgelegt.
 - Meine Waffen: Ausrüstung und Drallrechner (Admin)
 - Einschießen: Klick-Rechner, Scheibe, Flugbahn, Trefferfoto (Admin)
 - Hundeausbildung
+- Revierbuch: Sichtungen und Notizen mit Ort, Wind und Temperatur, auch offline
 - Private Ansitzplanung (nur freigeschaltetes Konto)
 
 ## Ideen / später
