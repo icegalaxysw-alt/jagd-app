@@ -54,6 +54,13 @@
     background:none;border:0;border-radius:10px;text-align:left;font-size:15.5px;cursor:pointer}
   #menu button:hover{background:var(--panel2)}
   #menu small{color:var(--muted);font-size:12.5px}
+  #menu{max-height:calc(100dvh - 90px - env(safe-area-inset-top));overflow-y:auto}
+  #menu .grp:not(:has(> div > :not([hidden]))){display:none}
+  #menu .kopf{justify-content:flex-start;gap:8px}
+  #menu .kopf::after{content:'›';margin-left:auto;font-size:20px;color:var(--muted);transition:transform .15s}
+  #menu .kopf[aria-expanded=true]::after{transform:rotate(90deg)}
+  #menu .grp > div{padding-left:12px}
+  #menu button[hidden]{display:none}
   #bMore{position:relative}
   .dot{width:10px;height:10px;border-radius:50%;background:#e5484d;flex:none}
   .dot[hidden]{display:none}
@@ -334,3 +341,26 @@
   .az-tab{overflow-x:auto}
   .az-tab table{border-collapse:collapse;font-size:13px;min-width:420px}
   .az-tab th,.az-tab td{border:1px solid var(--line);padding:6px;text-align:left;vertical-align:top}
+
+  /* Hundeausbildung */
+  #hunde .kgo.alt,#hLeiste .kgo.alt{margin-top:8px}
+  #hBild{display:block;width:100%;margin-top:12px;border:1px solid var(--line);border-radius:12px}
+  #hLeiste{position:fixed;left:0;right:0;bottom:0;margin:0 auto;width:min(480px,100%);z-index:1600;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-bottom:0;
+    border-radius:22px 22px 0 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));text-align:center}
+  #hLeiste[hidden]{display:none}
+  #hMeter{font:700 52px/1.1 var(--tf)}
+  #hInfo,#hGps{font-size:13px;color:var(--muted)}
+  #hLeiste .kirow{margin:10px 0 0}
+  #hLeiste .kirow button{min-height:52px}
+  #hLeiste .kirow button[hidden]{display:none}
+  #hLeiste .kirow button:disabled{opacity:.45}
+  body.spur #panel,body.spur #bLocate,body.spur #bar{display:none}
+  .htip{font-size:11px;padding:1px 5px}
+  #hAus{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 118px);z-index:900;min-height:42px;padding:0 16px;white-space:nowrap;
+    font:inherit;font-size:14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+  #hAus[hidden]{display:none}
+  #hunde .umsch{margin-top:12px}
+  #hunde .umsch button{flex:1}
+  #hUeb .klbl{display:block}
+  #hUeb select,#hUeb input,#hUeb textarea{width:100%;box-sizing:border-box;min-height:44px;font:inherit;font-size:16px;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .unotiz{white-space:pre-wrap}

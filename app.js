@@ -1,9 +1,35 @@
 'use strict';
 /* ---------- Menü „Mehr“ + Nachtmodus ---------- */
-function showMenu(on){ $('#menu').hidden = !on; $('#bMore').classList.toggle('on', on); $('#bMore').setAttribute('aria-expanded', on); }
+function showMenu(on){ if (on) gruppenZu(); $('#menu').hidden = !on; $('#bMore').classList.toggle('on', on); $('#bMore').setAttribute('aria-expanded', on); }
 $('#bMore').onclick = e => { e.stopPropagation(); showMenu($('#menu').hidden); };
 document.addEventListener('click', e => { if (!$('#menu').hidden && !e.target.closest('#menu')) showMenu(false); });
 for (const id of ['#bExport', '#bImport', '#bNight']) $(id).addEventListener('click', () => showMenu(false));
+// Gruppen: erst bauen, wenn alle Skripte ihre Einträge eingefügt haben
+function gruppenZu(){
+  document.querySelectorAll('#menu .grp').forEach(g => { g.lastElementChild.hidden = true; g.firstElementChild.setAttribute('aria-expanded', false); });
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const menu = $('#menu'), ver = $('#ver');
+  menu.querySelectorAll('hr').forEach(h => h.remove());
+  const zeile = s => s[0] === '#' && s[1] === 'b' ? $(s) : $(s).closest('label');
+  const gruppe = (titel, ids) => {
+    const g = document.createElement('div'); g.className = 'grp';
+    g.innerHTML = `<button class="kopf" role="menuitem" aria-expanded="false">${titel}</button><div role="group" aria-label="${titel}" hidden></div>`;
+    const [kopf, inhalt] = g.children;
+    inhalt.append(...ids.map(zeile));
+    kopf.onclick = () => { const auf = inhalt.hidden; gruppenZu(); inhalt.hidden = !auf; kopf.setAttribute('aria-expanded', auf); };
+    menu.insertBefore(g, ver);
+    return kopf;
+  };
+  gruppe('Jagd', ['#bStrecke', '#bPlan', '#bHunt', '#bAnsitz']);
+  gruppe('Revier', ['#bTasks', '#bKirr', '#bWild', '#bOffline']);
+  menu.insertBefore($('#bHunde'), ver);
+  gruppe('Ausrüstung', ['#bWaffen', '#bEinschiessen']);
+  gruppe('Karte &amp; Anzeige', ['#cCones', '#cParts', '#bNight']);
+  gruppe('Konto &amp; Daten', ['#bExport', '#bImport', '#bUpdates', '#bClear', '#bLogout'])
+    .insertAdjacentHTML('beforeend', '<i class="dot" hidden></i>');
+  updatesPunkt();
+});
 function setNight(on){
   document.body.classList.toggle('night', on);
   $('#nightState').textContent = on ? 'an' : 'aus';
@@ -21,6 +47,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- Updates: Neuerungen für die Nutzer ---------- */
 // Bei jeder Veröffentlichung mit sichtbarer Neuerung oben ergänzen: {v:46, datum:'21.12.2026', text:'…'} (keine Namen, Repo ist öffentlich)
 const UPDATES = [
+  {v:75, datum:'27.12.2026', text:'Das Menü „Mehr“ ist jetzt in Gruppen sortiert. Tippe auf eine Zeile wie „Jagd“ oder „Revier“, um sie aufzuklappen.'},
   {v:72, datum:'27.12.2026', text:'Der Witterungskegel zeigt jetzt nur noch die Richtung und verblasst nach außen, er ist keine Reichweite. Bei wenig Wind siehst du einen Kreis, in ruhigen, klaren Nächten am Hang zusätzlich einen blauen Pfeil hangabwärts. Sitze im Wald oder nah am Waldrand sind blasser dargestellt; dafür gehen die Sitzpositionen an den Kartendienst Overpass (OpenStreetMap). Unter „Bearbeiten“ kannst du beim Sitz eintragen, wohin die Luft zog (bleibt nur auf deinem Gerät). Die Windpfeile sehen neu aus, der Hinweistext steckt hinter dem ⓘ.'},
   {v:56, datum:'26.12.2026', text:'Neu unter „Mehr“: Jagdplanung. Dort siehst du für jeden Monat, welches Wild sich am meisten lohnt und warum, ob du besser früh, spät oder nachts ansitzt und was gerade Schonzeit hat.'},
   {v:47, datum:'21.12.2026', text:'Das Windfeld unten ist jetzt niedriger, dadurch siehst du mehr von der Karte.'},
@@ -29,7 +56,7 @@ const UPDATES = [
 function updatesPunkt(){
   let gelesen = 0; try { gelesen = +localStorage.getItem('rw.updates') || 0; } catch(e) {}
   const neu = UPDATES.length > 0 && UPDATES[0].v > gelesen;
-  document.querySelectorAll('#bUpdates .dot, #bMore .dot').forEach(d => d.hidden = !neu);
+  document.querySelectorAll('#bUpdates .dot, #bMore .dot, #menu .kopf .dot').forEach(d => d.hidden = !neu);
 }
 $('#bMore').insertAdjacentHTML('beforeend', '<i class="dot" hidden></i>');
 $('#bUpdates').onclick = () => {
@@ -44,7 +71,7 @@ updatesPunkt();
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js und ?v= bei den eigenen Dateien). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 74;
+const APP_VERSION = 75;
 const VERSION_TEXT = '1.' + APP_VERSION;   // so wird die Nummer angezeigt
 $('#ver').textContent = 'Version ' + VERSION_TEXT;
 // Das Handy bitten, die gespeicherten Daten (Strecke mit Fotos) nicht von sich aus zu löschen
@@ -177,10 +204,10 @@ $('#fLogin').onsubmit = async e => {
 };
 
 // Lokale Kopien privater Daten (Abmelden, Kontowechsel)
-const purgeLocal = () => { try { [LS, 'revierteam.v1', KLS, 'drueckjagd.v1', 'wildkamera.v1', 'revierwaffen.v1'].forEach(k => localStorage.removeItem(k)); } catch(e) {} };
+const purgeLocal = () => { try { [LS, 'revierteam.v1', KLS, 'drueckjagd.v1', 'wildkamera.v1', 'revierwaffen.v1', 'revierfaehrten.v1', 'revierfaehrten.lauf'].forEach(k => localStorage.removeItem(k)); } catch(e) {} };
 
 armButton($('#bLogout'), 'Wirklich abmelden?', async () => {
-  const offen = pending() + KD.queue.length + (window.RW && RW.waffenOffen ? RW.waffenOffen() : 0);
+  const offen = pending() + KD.queue.length + (window.RW && RW.waffenOffen ? RW.waffenOffen() : 0) + (window.RW && RW.faehrtenOffen ? RW.faehrtenOffen() : 0);
   if (offen && !confirmLogout) { confirmLogout = true; toast(`${offen} Änderung(en) noch nicht in der Cloud – nochmal „Abmelden“ zum Verwerfen.`, 4000); return; }
   try { await sb.auth.signOut({scope:'local'}); } catch(e) {}
   purgeLocal(); try { localStorage.removeItem('rw.user'); } catch(e) {}

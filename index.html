@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css" integrity="sha384-nfYqa/3Xh7kCl9/bO8fCcmqGuhuVWAle+CQgdE/LdgaQiO6fSkKh8C0fLdCVrrQJ" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=74">
+<link rel="stylesheet" href="app.css?v=75">
 </head>
 <body>
 <div id="map"></div>
@@ -144,26 +144,63 @@
   <button type="button" aria-label="Schließen">×</button>
   Als App installieren: unten auf <b>Teilen</b> <span aria-hidden="true">⬆︎</span> tippen, dann <b>„Zum Home-Bildschirm“</b>.
 </div>
+<div id="hunde" class="ov" hidden>
+  <div class="sh">
+    <div class="sh-head"><h2>Hundeausbildung</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
+    <div class="klbl">Rasse</div><div class="chips" id="hRasse"></div>
+    <div class="chips umsch" id="hModus"><button type="button" data-m="faehrte">Fährten</button><button type="button" data-m="ueb">Übungen</button></div>
+    <div id="hFaehrten">
+    <div class="klbl">Prüfung</div><div class="chips" id="hPruef"></div>
+    <div class="klbl">Fach</div><div class="chips" id="hFach"></div>
+    <p class="kmeta" id="hVorgabe"></p>
+    <button class="kgo" id="hLegen" type="button">Fährte legen</button>
+    <p class="kmeta">Die Aufzeichnung läuft nur bei offener App und eingeschaltetem Bildschirm.</p>
+    <div id="hVorschau" hidden><img id="hBild" alt="Bild der Fährte"><button class="kgo" id="hSenden" type="button">Bild senden</button></div>
+    <div class="klbl">Gespeicherte Fährten</div>
+    <div id="hListe"></div>
+    </div>
+    <div id="hUeb" hidden>
+      <label class="klbl" for="uPruef">Prüfung</label><select id="uPruef"></select>
+      <label class="klbl" for="uFach">Fach</label><select id="uFach"></select>
+      <label class="klbl" for="uDatum">Datum</label><input id="uDatum" type="date">
+      <div id="uFelder"></div>
+      <label class="klbl" for="uNotiz">Notiz</label><textarea id="uNotiz" rows="3" maxlength="1000"></textarea>
+      <button class="kgo" id="uSpeichern" type="button">Übung speichern</button>
+      <div class="klbl">Gespeicherte Übungen</div>
+      <div id="uListe"></div>
+    </div>
+    <p class="kmeta" id="hStand"></p>
+  </div>
+</div>
+<button type="button" id="hAus" hidden>Fährte ausblenden ×</button>
+<div id="hLeiste" hidden>
+  <div id="hInfo"></div><div id="hMeter">0 m</div><div id="hGps"></div>
+  <div class="kirow"><button type="button" id="hHaken">Haken</button><button type="button" id="hBett">Wundbett</button></div>
+  <button class="kgo" type="button" id="hStopp">Stopp</button>
+  <button class="kgo alt" type="button" id="hWeg">Verwerfen</button>
+</div>
 <input type="file" id="file" accept=".json,.geojson,application/json,application/geo+json" hidden>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.js" integrity="sha384-7CTDkMmRSjHvjl8ftuwzLq/ogrEnsuNoi3825eH06KuMNWWwcfaNIHol5+I3EAzO" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
-<script src="basis.js?v=74"></script>
-<script src="karte.js?v=74"></script>
-<script src="wetter.js?v=74"></script>
-<script src="werkzeuge.js?v=74"></script>
-<script src="strecke.js?v=74"></script>
-<script src="kirr.js?v=74"></script>
-<script src="app.js?v=74"></script>
-<script src="aufgaben.js?v=74"></script>
-<script src="drueckjagd.js?v=74"></script>
-<script src="wildkamera.js?v=74"></script>
-<script src="jagdplan.js?v=74"></script>
-<script src="waffen.js?v=74"></script>
-<script src="einschiessen-rechnen.js?v=74"></script>
-<script src="einschiessen-foto.js?v=74"></script>
-<script src="einschiessen.js?v=74"></script>
-<script src="ansitz.js?v=74"></script>
+<script src="basis.js?v=75"></script>
+<script src="karte.js?v=75"></script>
+<script src="wetter.js?v=75"></script>
+<script src="werkzeuge.js?v=75"></script>
+<script src="strecke.js?v=75"></script>
+<script src="kirr.js?v=75"></script>
+<script src="app.js?v=75"></script>
+<script src="aufgaben.js?v=75"></script>
+<script src="drueckjagd.js?v=75"></script>
+<script src="wildkamera.js?v=75"></script>
+<script src="jagdplan.js?v=75"></script>
+<script src="waffen.js?v=75"></script>
+<script src="einschiessen-rechnen.js?v=75"></script>
+<script src="einschiessen-foto.js?v=75"></script>
+<script src="einschiessen.js?v=75"></script>
+<script src="ansitz.js?v=75"></script>
+<script src="hunde.js?v=75"></script>
+<script src="uebungen.js?v=75"></script>
 </body>
 </html>
