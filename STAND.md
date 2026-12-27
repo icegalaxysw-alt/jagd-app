@@ -18,8 +18,9 @@ Munitionsdaten bereinigt (5 Einträge entfernt), Rechtetest bestanden (27.12.).
 - Nichts.
 
 ## Bekannte Fehler
-- Wildkamera (27.12.): Fotos der Kameras DJBOCK und KRONENRIEDE aus dem Postfach wurden nicht an die
-  Foto-Auswertung übermittelt und nicht in der App angezeigt. Ursache noch nicht geprüft.
+- Wildkamera (27.12.): Fotos erscheinen teils erst Stunden später in der App (bemerkt bei DJBOCK und
+  KRONENRIEDE). Ursache: Der Zeitplan der GitHub-Action (alle zwei Stunden) läuft unzuverlässig und
+  lässt Läufe aus. Ein Start von Hand holt die Fotos nach. Anderer Auslöser noch offen.
 
 ## Als Nächstes
 Reihenfolge noch nicht festgelegt.
