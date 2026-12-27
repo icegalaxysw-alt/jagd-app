@@ -22,11 +22,10 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   #es button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);font-weight:700}
   #es button.haupt{background:var(--accent);color:var(--accInk);font-weight:700}
   #es .x{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:none;font-size:22px}
-  #es .kacheln{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  #es .kacheln button{text-align:left;padding:10px 12px}
-  #es .kacheln b{display:block;font-family:var(--tf);font-size:17px}
-  #es .kacheln small{color:var(--muted)}
-  #es .kacheln .breit{grid-column:1/-1}
+  #es .liste{display:flex;flex-direction:column;gap:8px}
+  #es .liste button{text-align:left;padding:10px 12px}
+  #es .liste b{display:block;font-family:var(--tf);font-size:17px}
+  #es .liste small{color:var(--muted)}
   #es label{display:block;font-size:14px;color:var(--muted);margin:8px 0}
   #es input[type=text],#es select{display:block;width:100%;min-height:44px;margin-top:3px;padding:0 10px;box-sizing:border-box;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:10px;font:16px var(--uf)}
   #es .seg{display:flex;flex-wrap:wrap;gap:6px}
@@ -44,19 +43,19 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   #es canvas{width:100%;touch-action:manipulation;border:1px solid var(--line);border-radius:10px}
 </style>`);
 document.body.insertAdjacentHTML('beforeend', `<div id="es" class="ov" hidden><div class="sh" role="dialog" aria-modal="true" aria-labelledby="esTitel">
-  <div class="sh-head"><button type="button" data-start>‹ Übersicht</button><h2 id="esTitel">Einschießen</h2><button class="x" type="button" data-zu aria-label="Schließen">×</button></div>
-  <p class="m">Beta: Jedes Ergebnis mit einem Kontrollschuss prüfen.</p><div id="esInhalt"></div></div></div>`);
+  <div class="sh-head"><button type="button" data-start>‹ Auswahl</button><h2 id="esTitel">Einschießen</h2><button class="x" type="button" data-zu aria-label="Schließen">×</button></div>
+  <p class="m">Testversion: Werte erst nach einem Probeschuss übernehmen.</p><div id="esInhalt"></div></div></div>`);
 const box = document.getElementById('es'), inhalt = document.getElementById('esInhalt'), titel = document.getElementById('esTitel');
 
 /* ---------- Bausteine ---------- */
 const feld = (k, l, ph = '', im = 'decimal') => `<label>${l}<input type="text" inputmode="${im}" autocomplete="off" data-f="${k}" placeholder="${ph}" value="${RW.esc(E.f[k])}"></label>`;
 const seg = (k, opts) => `<div class="seg">${opts.map(([v, t]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${String(E.f[k]) === v}">${t}</button>`).join('')}</div>`;
 const wahl = (k, l, opts) => `<label>${l}<select data-f="${k}">${opts.map(([v, t]) => `<option value="${v}"${E.f[k] === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
-const distanz = () => `<h3>Distanz</h3>${seg('d', [['25', '25 m'], ['50', '50 m'], ['100', '100 m']])}${feld('d', 'andere Distanz (m)')}`;
+const distanz = () => `<h3>Schussentfernung</h3>${seg('d', [['25', '25 m'], ['50', '50 m'], ['100', '100 m']])}${feld('d', 'eigene Entfernung (m)')}`;
 function klickwert(){
-  return `<h3>Klickwert deiner Optik</h3>${wahl('klick', 'Wert pro Klick', [...R.KLICKWERTE, ['eigen', 'Eigener Wert']].map(x => [x[0], x[1]]))}
-    ${E.f.klick === 'eigen' ? `<div class="g2">${feld('eigen', 'Eigener Wert', 'z. B. 0,73')}${wahl('einheit', 'Einheit', [['cm', 'cm / 100 m'], ['mm', 'mm / 100 m'], ['moa', 'MOA'], ['mrad', 'MRAD'], ['zoll', 'Zoll / 100 yd']])}</div>` : ''}
-    <label><input type="checkbox" data-c="getrennt"${E.f.getrennt ? ' checked' : ''}> Höhe und Seite klicken unterschiedlich</label>
+  return `<h3>Verstellung am Zielfernrohr</h3>${wahl('klick', 'Ein Klick bewegt', [...R.KLICKWERTE, ['eigen', 'Selbst eingeben']].map(x => [x[0], x[1]]))}
+    ${E.f.klick === 'eigen' ? `<div class="g2">${feld('eigen', 'Betrag je Klick', 'z. B. 0,73')}${wahl('einheit', 'Einheit', [['cm', 'cm / 100 m'], ['mm', 'mm / 100 m'], ['moa', 'MOA'], ['mrad', 'MRAD'], ['zoll', 'Zoll / 100 yd']])}</div>` : ''}
+    <label><input type="checkbox" data-c="getrennt"${E.f.getrennt ? ' checked' : ''}> Die beiden Türme haben verschiedene Werte</label>
     ${E.f.getrennt ? `<div class="g2">${feld('gtH', 'cm je Klick in der Höhe')}${feld('gtS', 'cm je Klick an der Seite')}${feld('gtD', 'auf Distanz (m)')}</div>` : ''}`;
 }
 // cm je Klick auf 100 m: {h, s} oder null
@@ -80,56 +79,56 @@ function trefferListe(){
 /* ---------- Ansichten: html() baut die Seite, erg() nur das Ergebnis (Eingabefelder behalten den Fokus) ---------- */
 function klickErg(kurz){
   const k = klickCm(), d = z('d'), m = R.mitte(trefferCm());
-  if (!k) return '<p class="warn">Bitte den Klickwert eintragen.</p>';
-  if (!(d > 0)) return '<p class="warn">Bitte die Distanz eintragen.</p>';
+  if (!k) return '<p class="warn">Es fehlt noch, was ein Klick bewegt.</p>';
+  if (!(d > 0)) return '<p class="warn">Es fehlt die Schussentfernung.</p>';
   let soll = (z('soll') || 0) * (E.f.sollDir === 'T' ? -1 : 1), info = '';
   if (kurz) {
     const v0 = z('v0'), visier = z('visier');
-    if (!(v0 > 0 && visier >= 0)) return '<p class="warn">Bitte V0 und Visierhöhe eintragen.</p>';
-    info = `<p class="m">Auf ${zeig(d, 0)} m soll der Treffpunkt ${zeig(Math.abs(R.sollKurz({v0, visier, d, soll100:soll})))} cm ${R.sollKurz({v0, visier, d, soll100:soll}) < 0 ? 'unter' : 'über'} dem Haltepunkt liegen. Schätzung ohne Luftwiderstand, auf 100 m kontrollieren.</p>
-      ${v0 < 500 ? '<p class="warn">Langsame Munition: Die Schätzung ist hier ungenau.</p>' : ''}`;
+    if (!(v0 > 0 && visier >= 0)) return '<p class="warn">Es fehlen V0 und die Höhe der Optik.</p>';
+    info = `<p class="m">Auf ${zeig(d, 0)} m muss dein Treffer ${zeig(Math.abs(R.sollKurz({v0, visier, d, soll100:soll})))} cm ${R.sollKurz({v0, visier, d, soll100:soll}) < 0 ? 'unter' : 'über'} dem Ziel sitzen. Das ist gerechnet ohne Luftwiderstand, bestätige es auf 100 m.</p>
+      ${v0 < 500 ? '<p class="warn">Bei langsamen Patronen weicht diese Rechnung stärker ab.</p>' : ''}`;
     soll = R.sollKurz({v0, visier, d, soll100:soll});
   }
-  if (!m) return info + '<p class="m">Trag unten ein, wo die Treffer liegen.</p>';
+  if (!m) return info + '<p class="m">Unten die Einschläge eintragen, dann erscheinen die Klicks.</p>';
   const c = R.korrektur({m, soll, d, wertH:k.h, wertS:k.s});
-  const karte = (name, n, plus, minus) => `<div>${name}<b>${Math.abs(n)}</b>${n ? `Klick${Math.abs(n) > 1 ? 's' : ''} ${n > 0 ? plus : minus}` : 'passt ✓'}</div>`;
-  return `<div class="erg">${karte('Seite', c.seite, 'rechts →', '← links')}${karte('Höhe', c.hoehe, 'hoch ↑', 'tief ↓')}</div>
-    <p class="m">Mitte aus ${m.n} Treffer${m.n > 1 ? 'n' : ''}: ${zeig(Math.abs(m.x))} cm ${m.x < 0 ? 'links' : 'rechts'}, ${zeig(Math.abs(m.y))} cm ${m.y < 0 ? 'tief' : 'hoch'}.</p>
-    ${m.n < 3 ? '<p class="warn">Weniger als 3 Treffer: Das Ergebnis ist unsicher.</p>' : ''}
-    ${m.streu > 5 * d / 50 ? '<p class="warn">Die Treffer streuen weit. Ausreißer abwählen oder neu schießen.</p>' : ''}
-    ${Math.max(Math.abs(c.seite), Math.abs(c.hoehe)) > 60 ? '<p class="warn">Sehr viele Klicks. Prüfe Klickwert, Distanz und Montage.</p>' : ''}${info}`;
+  const karte = (name, n, plus, minus) => `<div>${name}<b>${Math.abs(n)}</b>${n ? `Klick${Math.abs(n) > 1 ? 's' : ''} ${n > 0 ? plus : minus}` : 'nicht drehen'}</div>`;
+  return `<div class="erg">${karte('Seitenturm', c.seite, 'rechts →', '← links')}${karte('Höhenturm', c.hoehe, 'hoch ↑', 'tief ↓')}</div>
+    <p class="m">Mittelpunkt von ${m.n} ${m.n > 1 ? 'Einschlägen' : 'Einschlag'}: ${zeig(Math.abs(m.x))} cm ${m.x < 0 ? 'links' : 'rechts'}, ${zeig(Math.abs(m.y))} cm ${m.y < 0 ? 'tief' : 'hoch'}.</p>
+    ${m.n < 3 ? '<p class="warn">Unter drei Schüssen ist der Mittelpunkt wackelig.</p>' : ''}
+    ${m.streu > 5 * d / 50 ? '<p class="warn">Große Streuung: einen Ausrutscher abwählen oder die Serie wiederholen.</p>' : ''}
+    ${Math.max(Math.abs(c.seite), Math.abs(c.hoehe)) > 60 ? '<p class="warn">Ungewöhnlich viel Verstellung. Montage, Entfernung und Klickmaß kontrollieren.</p>' : ''}${info}`;
 }
-const treffer = () => `<h3>Wo liegen die Treffer?</h3><p class="m">Abstand vom Haltepunkt in cm. Am besten 3 Schuss. Vor dem Schießen: Waffe gut auflegen, sicherer Kugelfang.</p>
-  <button type="button" data-v="foto">📷 Foto der Scheibe auswerten</button>${trefferListe()}
-  <div class="seg"><button type="button" data-plus>+ Treffer</button><button type="button" data-neu>Treffer leeren</button></div>`;
-const sollFeld = () => `<h3>Gewünschter Hochschuss</h3><div class="g2">${feld('soll', 'cm (0 = Fleck)', '0')}${seg('sollDir', [['T', 'Tief'], ['H', 'Hoch']])}</div>`;
-const kurzFelder = () => `<div class="g2">${feld('v0', 'V0 laut Packung (m/s)', 'z. B. 800')}${feld('visier', 'Visierhöhe (cm)', 'z. B. 4,5')}</div>
-  <p class="m">Visierhöhe: Mitte Zielfernrohr bis Mitte Lauf.</p><button type="button" data-v="visier">Visierhöhe ermitteln</button>`;
+const treffer = () => `<h3>Deine Einschläge</h3><p class="m">Je Schuss den Abstand zum Ziel in cm, erst seitlich, dann in der Höhe.</p>
+  <button type="button" data-v="foto">📷 Einschläge vom Foto lesen</button>${trefferListe()}
+  <div class="seg"><button type="button" data-plus>+ Schuss</button><button type="button" data-neu>Alle löschen</button></div>`;
+const sollFeld = () => `<h3>Wo soll der Treffer sitzen?</h3><div class="g2">${feld('soll', 'Abstand in cm (0 = im Ziel)', '0')}${seg('sollDir', [['T', 'darunter'], ['H', 'darüber']])}</div>`;
+const kurzFelder = () => `<div class="g2">${feld('v0', 'Mündungsgeschwindigkeit V0 (m/s)', 'z. B. 800')}${feld('visier', 'Optik über Lauf (cm)', 'z. B. 4,5')}</div>
+  <p class="m">Gemessen von der Mitte der Optik zur Mitte des Laufs.</p><button type="button" data-v="visier">Dieses Maß bestimmen</button>`;
 
 const V = {
-  start:{t:'Einschießen', html:() => `<div class="kacheln">${[
-      ['gefuehrt', '🎯 Geführt einschießen', 'Schritt für Schritt', 'breit'], ['rechner', '🔢 Klick-Rechner', 'Treffer eintippen oder Foto'],
-      ['scheibe', '🖨️ Scheibe', 'PDF, A4'], ['k100', '📐 50 m für 100 m', 'mit Visierhöhe'], ['kimme', '👁️ Kimme und Korn', 'offene Visierung'],
-      ['einmessen', '📏 Klickwert einmessen', 'für Experten'], ['flugbahn', '📈 Flugbahn', 'Schätzung']]
-      .map(([v, b, s, c = '']) => `<button type="button" class="${c}" data-v="${v}"><b>${b}</b><small>${s}</small></button>`).join('')}</div>`},
-  rechner:{t:'Klick-Rechner', html:() => `<div data-erg></div>${treffer()}${sollFeld()}${distanz()}${klickwert()}`, erg:() => klickErg(false)},
-  k100:{t:'50 m für 100 m', html:() => `<div data-erg></div><p class="m">Du schießt kürzer, die Waffe soll danach auf 100 m passen. Bei „Distanz“ die Entfernung eintragen, auf der du schießt.</p>${kurzFelder()}${distanz()}${treffer()}${sollFeld()}${klickwert()}`, erg:() => klickErg(true)},
-  gefuehrt:{t:'Geführt einschießen', html:() => {
+  start:{t:'Einschießen', html:() => [
+      ['Am Schießstand', [['rechner', '🔢 Treffer in Klicks umrechnen', 'Abweichungen eingeben oder Foto lesen'], ['gefuehrt', '🧭 Mit Anleitung', 'Eine komplette Runde, Schritt für Schritt']]],
+      ['Vorbereiten', [['scheibe', '🖨️ Zielscheibe drucken', 'Ein Blatt A4'], ['flugbahn', '📈 Treffpunkt auf Entfernung', 'Tabelle aus Munitionsdaten']]],
+      ['Sonderfälle', [['k100', '📐 Nur kurze Bahn da', 'Trotzdem für 100 m einstellen'], ['kimme', '👁️ Offene Visierung', 'Kimme oder Korn verschieben'], ['einmessen', '📏 Klickmaß unbekannt', 'Aus zwei Serien bestimmen']]]]
+      .map(([kopf, l]) => `<h3>${kopf}</h3><div class="liste">${l.map(([v, b, u]) => `<button type="button" data-v="${v}"><b>${b}</b><small>${u}</small></button>`).join('')}</div>`).join('')},
+  rechner:{t:'Treffer → Klicks', html:() => `<div data-erg></div>${treffer()}${sollFeld()}${distanz()}${klickwert()}`, erg:() => klickErg(false)},
+  k100:{t:'Kurze Bahn', html:() => `<div data-erg></div><p class="m">Dein Stand ist kürzer als 100 m? Trag bei der Schussentfernung die tatsächlichen Meter ein.</p>${kurzFelder()}${distanz()}${treffer()}${sollFeld()}${klickwert()}`, erg:() => klickErg(true)},
+  gefuehrt:{t:'Mit Anleitung', html:() => {
     const S = [
-      ['Sicherheit', '<p>Nur auf einem Schießstand oder mit sicherem Kugelfang. Waffe erst am Stand laden. Gehörschutz tragen.</p><p>Prüfe, ob Montage und Zielfernrohr fest sitzen.</p>'],
-      ['Scheibe und Distanz', `<p>Scheibe in Originalgröße drucken und aufhängen. Für den Anfang sind 50 m gut.</p><button type="button" data-v="scheibe">Zur Scheibe</button>${distanz()}`],
-      ['Klickwert', `<p>Er steht auf dem Turm der Optik oder in der Anleitung.</p>${klickwert()}`],
-      ['3 Schüsse', '<p>Waffe ruhig auflegen. Dreimal auf die Mitte des schwarzen Feldes halten und schießen. Nach jedem Schuss gleich neu anlegen. Zwischendurch nichts verstellen.</p><p>Waffe entladen, dann zur Scheibe gehen.</p>'],
-      ['Treffer und Klicks', `<div data-erg></div>${treffer()}`],
-      ['Kontrolle', '<p>Die angezeigten Klicks drehen (Pfeile auf den Türmen beachten). Dann nochmals 1 bis 3 Schuss auf eine frische Scheibe.</p><p>Liegt der Treffer noch daneben, „Treffer leeren“ und die Runde wiederholen. Wenn du kürzer als 100 m geschossen hast, auf 100 m kontrollieren.</p><button type="button" data-v="k100">50 m für 100 m</button>']];
+      ['Bevor es losgeht', '<p>Geschossen wird nur auf einem Stand oder vor sicherem Kugelfang, mit Gehörschutz. Geladen wird erst dort.</p><p>Wackelt an Montage oder Optik etwas, zuerst festziehen.</p>'],
+      ['Aufbauen', `<p>Blatt ohne Verkleinern drucken und befestigen. 50 m sind für den Anfang angenehm.</p><button type="button" data-v="scheibe">Zielscheibe öffnen</button>${distanz()}`],
+      ['Deine Optik', `<p>Schau auf die Kappen der Türme oder ins Handbuch: Dort steht, was ein Klick bewirkt.</p>${klickwert()}`],
+      ['Erste Serie', '<p>Gewehr stabil ablegen und dreimal auf die Mitte des dunklen Quadrats schießen, jedes Mal neu in Anschlag gehen. An den Türmen noch nichts drehen.</p><p>Erst entladen, dann nach vorn gehen.</p>'],
+      ['Auswerten', `<div data-erg></div>${treffer()}`],
+      ['Nachstellen und prüfen', '<p>Stell die Türme wie angezeigt, auf deren Pfeile achten. Auf ein neues Blatt ein bis drei Schüsse zur Probe.</p><p>Passt es noch nicht, die alten Werte löschen und von vorn auswerten. Wurde näher als 100 m geschossen, später auf 100 m bestätigen.</p><button type="button" data-v="k100">Nur kurze Bahn da</button>']];
     const i = Math.min(schritt, S.length - 1);
     return `<p class="m">Schritt ${i + 1} von ${S.length}</p><h3>${S[i][0]}</h3>${S[i][1]}<div class="seg" style="margin-top:14px">${i ? '<button type="button" data-schritt="-1">‹ Zurück</button>' : ''}${i < S.length - 1 ? '<button type="button" class="haupt" data-schritt="1">Weiter ›</button>' : ''}</div>`;
   }, erg:() => klickErg(false)},
-  scheibe:{t:'Scheibe', html:() => `<p>Die Scheibe passt auf ein A4-Blatt. Beim Drucken „Originalgröße“ oder „100 %“ wählen, nicht „An Seite anpassen“.</p>
-    <p class="m">Nachmessen: Das schwarze Feld ist genau 3 cm breit, ein Kästchen 1 cm. Die vier Eckquadrate braucht die Foto-Auswertung.</p>
-    <p><a class="b" href="einschiessen-scheibe.pdf" target="_blank" rel="noopener">🖨️ Scheibe als PDF öffnen</a></p>
-    <p><a class="b" href="einschiessen-scheibe.pdf" download="einschiess-scheibe.pdf">Herunterladen</a></p>`},
-  kimme:{t:'Kimme und Korn', html:() => `<h3>Weg 1: Aus zwei Serien</h3><p class="m">Serie schießen, Visier um eine bekannte Menge verstellen, zweite Serie schießen. Nur die Höhe oder nur die Seite auf einmal.</p>
+  scheibe:{t:'Zielscheibe', html:() => `<p>Drucke das A4-Blatt ohne Verkleinern (Einstellung 100 %).</p>
+    <p class="m">Zur Kontrolle: Das dunkle Quadrat misst 3 cm, jedes Kästchen 1 cm. Die Ecken dienen dem Foto als Passmarken.</p>
+    <p><a class="b" href="einschiessen-scheibe.pdf" target="_blank" rel="noopener">🖨️ PDF anzeigen</a></p>
+    <p><a class="b" href="einschiessen-scheibe.pdf" download="einschiess-scheibe.pdf">PDF speichern</a></p>`},
+  kimme:{t:'Offene Visierung', html:() => `<h3>Weg 1: Aus zwei Serien</h3><p class="m">Serie schießen, Visier um eine bekannte Menge verstellen, zweite Serie schießen. Nur die Höhe oder nur die Seite auf einmal.</p>
       <div class="g2">${feld('kv', '1. Serie: Mitte (cm)', 'hoch/rechts +', 'text')}${feld('km', 'Verstellt (Umdrehungen oder Klicks)', 'hoch/rechts +', 'text')}
       ${feld('kn', '2. Serie: Mitte (cm)', 'hoch/rechts +', 'text')}${feld('soll', 'Soll-Lage (cm, 0 = Fleck)', '0', 'text')}</div><p class="m">Tief und links mit Minus eintragen.</p><div data-erg></div>
       <h3>Weg 2: Über die Visierlänge</h3><div class="g2">${feld('vl', 'Abstand Kimme–Korn (mm)')}${feld('vd', 'Distanz (m)')}</div>${feld('ex1', 'Treffpunkt soll wandern um (cm)', 'z. B. 8')}<div data-erg2></div>`,
@@ -139,7 +138,7 @@ const V = {
       const rest = (ziel - z('kn')) / w;
       return `<div class="erg"><div>Noch verstellen<b>${zeig(Math.abs(rest), 2)}</b>${rest >= 0 ? 'Richtung hoch/rechts' : 'Richtung tief/links'}</div><div>Wirkung<b>${zeig(Math.abs(w), 1)}</b>cm je Einheit</div></div>${w < 0 ? '<p class="warn">Der Treffpunkt ist entgegen deiner Verstellung gewandert. „Verstellt“ meint die Richtung, in die der Treffpunkt wandern sollte.</p>' : ''}`; },
     erg2:() => { const n = R.visierWeg(z('ex1'), z('vl'), z('vd')); return Number.isFinite(n) && z('vl') > 0 && z('vd') > 0 ? `<p><b>${zeig(Math.abs(n), 2)} mm</b>: Kimme in die gewünschte Richtung schieben, oder das Korn in die Gegenrichtung.</p>` : ''; }},
-  einmessen:{t:'Klickwert einmessen', html:() => `<p class="m">Für Optiken mit unbekanntem Klickwert: Serie schießen, viele Klicks in eine Richtung drehen, zweite Serie schießen.</p>
+  einmessen:{t:'Klickmaß bestimmen', html:() => `<p class="m">Du weißt nicht, was ein Klick bewirkt? Schieße eine Serie, drehe deutlich in eine Richtung und schieße noch eine.</p>
       ${seg('ea', [['h', 'Höhenturm'], ['s', 'Seitenturm']])}<div class="g2">${feld('d', 'Distanz (m)')}${feld('en', 'Gedrehte Klicks (hoch/rechts +)', 'z. B. 20', 'text')}
       ${feld('ex1', '1. Serie: Mitte (cm)', 'hoch/rechts +', 'text')}${feld('ex2', '2. Serie: Mitte (cm)', 'hoch/rechts +', 'text')}</div><div data-erg></div>`,
     erg:() => { const cm = R.wirkung(z('ex1'), z('ex2'), z('en')), d = z('d'), w = Math.abs(cm) * 100 / d;
@@ -148,26 +147,26 @@ const V = {
         ${Math.abs(z('en')) < 10 || Math.abs(cm * z('en')) < 5 ? '<p class="warn">Wenige Klicks oder wenig Bewegung: ungenau. Mindestens 10 Klicks drehen.</p>' : ''}
         ${cm < 0 ? '<p class="warn">Der Treffpunkt ist in die Gegenrichtung gewandert. Prüfe die Pfeile am Turm.</p>' : ''}
         <button type="button" data-nutzen="${w.toFixed(3)}">Diesen Wert verwenden</button>`; }},
-  flugbahn:{t:'Flugbahn', html:() => `<p class="m">Schätzung mit Widerstandsmodell G1, Normluft 15 °C auf Meereshöhe. BC (G1) steht bei vielen Herstellern in den Munitionsdaten.</p>
-      <div class="g2">${feld('v0', 'V0 (m/s)', 'z. B. 800')}${feld('bc', 'BC (G1)', 'z. B. 0,4')}${feld('visier', 'Visierhöhe (cm)', 'z. B. 4,5')}${feld('null', 'Fleck auf (m)')}
+  flugbahn:{t:'Treffpunkt auf Entfernung', html:() => `<p class="m">Schätzung mit Widerstandsmodell G1, Normluft 15 °C auf Meereshöhe. BC (G1) steht bei vielen Herstellern in den Munitionsdaten.</p>
+      <div class="g2">${feld('v0', 'V0 (m/s)', 'z. B. 800')}${feld('bc', 'BC (G1)', 'z. B. 0,4')}${feld('visier', 'Optik über Lauf (cm)', 'z. B. 4,5')}${feld('null', 'Eingeschossen auf (m)')}
       ${feld('wind', 'Seitenwind (m/s)', '0')}${feld('gramm', 'Geschossgewicht (g)', 'z. B. 9,7')}</div>${klickwert()}<div data-erg></div>`,
     erg:() => { const x = {v0:z('v0'), bc:z('bc'), visier:z('visier'), nullD:z('null'), wind:z('wind') || 0, gramm:z('gramm') || 0};
-      if (!(x.v0 > 200 && x.v0 < 1500 && x.bc > .05 && x.bc < 1.5 && x.visier >= 0 && x.nullD >= 25 && x.nullD <= 500)) return '<p class="m">V0, BC, Visierhöhe und Fleck-Entfernung eintragen.</p>';
+      if (!(x.v0 > 200 && x.v0 < 1500 && x.bc > .05 && x.bc < 1.5 && x.visier >= 0 && x.nullD >= 25 && x.nullD <= 500)) return '<p class="m">Es fehlen V0, BC, Optikhöhe oder die Entfernung.</p>';
       const f = R.flugbahn(x), g = R.gee(x), k = klickCm();
       if (!f) return '<p class="warn">So weit fliegt dieses Geschoss in der Schätzung nicht.</p>';
-      return `<table><tr><th>m</th><th>Lage cm</th>${k ? '<th>Klicks</th>' : ''}<th>v m/s</th>${x.gramm ? '<th>Joule</th>' : ''}${x.wind ? '<th>Wind cm</th>' : ''}</tr>${f.zeilen.map(r => {
+      return `<table><tr><th>m</th><th>hoch/tief cm</th>${k ? '<th>Klicks</th>' : ''}<th>v m/s</th>${x.gramm ? '<th>Joule</th>' : ''}${x.wind ? '<th>Wind cm</th>' : ''}</tr>${f.zeilen.map(r => {
         const n = k ? Math.round(-r.y / R.cmProKlick(k.h, r.d)) || 0 : 0;
         return `<tr><td>${r.d}</td><td>${zeig(r.y)}</td>${k ? `<td>${n ? Math.abs(n) + (n > 0 ? ' ↑' : ' ↓') : '0'}</td>` : ''}<td>${Math.round(r.v)}</td>${x.gramm ? `<td>${Math.round(r.joule)}</td>` : ''}${x.wind ? `<td>${zeig(Math.abs(r.wind))}</td>` : ''}</tr>`; }).join('')}</table>
-        ${g ? `<p>GEE (4 cm): <b>${g.gee} m</b>, auf 100 m dann ${zeig(g.auf100)} cm hoch. Bis ${g.bis} m nicht tiefer als 4 cm.</p>` : ''}<p class="m">Auf dem Stand nachprüfen.</p>`; }},
-  visier:{t:'Visierhöhe', html:() => `<p class="m">Von der Seite messen, nichts abbauen.</p>${feld('spalt', 'Spalt: Unterkante Zielfernrohr-Rohr bis Oberkante Lauf (cm)', 'z. B. 1,5')}
-      ${wahl('rohr', 'Rohrdurchmesser', [['25.4', '25,4 mm'], ['30', '30 mm'], ['34', '34 mm']])}${feld('lauf', 'Laufdurchmesser an der Stelle (mm)', 'z. B. 20')}<div data-erg></div>
+        ${g ? `<p>Günstigste Einschießentfernung (höchstens 4 cm hoch): <b>${g.gee} m</b>, auf 100 m dann ${zeig(g.auf100)} cm hoch. Bis ${g.bis} m nicht tiefer als 4 cm.</p>` : ''}<p class="m">Auf dem Stand nachprüfen.</p>`; }},
+  visier:{t:'Höhe der Optik', html:() => `<p class="m">Von der Seite messen, nichts abbauen.</p>${feld('spalt', 'Luft zwischen Optikrohr und Lauf (cm)', 'z. B. 1,5')}
+      ${wahl('rohr', 'Durchmesser des Mittelrohrs', [['25.4', '25,4 mm'], ['30', '30 mm'], ['34', '34 mm']])}${feld('lauf', 'Dicke des Laufs an dieser Stelle (mm)', 'z. B. 20')}<div data-erg></div>
       <button type="button" data-v="visierfoto">📷 Stattdessen per Foto messen</button>`,
     erg:() => { const h = z('spalt') + z('rohr') / 20 + z('lauf') / 20;
-      return h > 0 ? `<p><b>Visierhöhe: ${zeig(h)} cm</b></p><button type="button" data-visier="${h.toFixed(1)}">Übernehmen</button>` : '<p class="m">Spalt und Laufdurchmesser eintragen.</p>'; }},
+      return h > 0 ? `<p><b>Optik über Lauf: ${zeig(h)} cm</b></p><button type="button" data-visier="${h.toFixed(1)}">Übernehmen</button>` : '<p class="m">Beide Maße eintragen.</p>'; }},
   foto:{t:'Trefferfoto', html:() => `<p class="m">Die ausgedruckte Scheibe möglichst gerade und hell fotografieren, alle vier Eckquadrate im Bild. Das Foto bleibt auf dem Gerät.</p>
       <label>Foto wählen<input type="file" accept="image/*" data-datei></label><p id="esFotoText" class="m"></p><canvas hidden></canvas><div id="esFotoKn" class="seg"></div>`},
-  visierfoto:{t:'Visierhöhe per Foto', html:() => `<p class="m">Waffe genau von der Seite fotografieren. Dann vier Punkte antippen: Zielfernrohr-Rohr oben und unten, Lauf oben und unten.</p>
-      ${wahl('rohr', 'Rohrdurchmesser', [['25.4', '25,4 mm'], ['30', '30 mm'], ['34', '34 mm']])}<label>Foto wählen<input type="file" accept="image/*" data-datei></label><p id="esFotoText" class="m"></p><canvas hidden></canvas><div id="esFotoKn" class="seg"></div>`}
+  visierfoto:{t:'Höhe per Foto', html:() => `<p class="m">Waffe genau von der Seite fotografieren. Dann vier Punkte antippen: Zielfernrohr-Rohr oben und unten, Lauf oben und unten.</p>
+      ${wahl('rohr', 'Durchmesser des Mittelrohrs', [['25.4', '25,4 mm'], ['30', '30 mm'], ['34', '34 mm']])}<label>Foto wählen<input type="file" accept="image/*" data-datei></label><p id="esFotoText" class="m"></p><canvas hidden></canvas><div id="esFotoKn" class="seg"></div>`}
 };
 
 /* ---------- Foto ---------- */

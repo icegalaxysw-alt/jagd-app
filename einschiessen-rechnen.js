@@ -5,9 +5,10 @@
 const G = 9.81, MOA = 100 * 100 * Math.tan(Math.PI / 180 / 60);   // cm auf 100 m
 const ZOLL_100YD = 2.54 / 0.9144;                                  // 1 Zoll auf 100 yd, in cm auf 100 m
 const KLICKWERTE = [
-  ['cm', '1 cm / 100 m', 1], ['moa4', '¼ MOA', MOA / 4], ['mrad', '0,1 MRAD', 1], ['moa2', '½ MOA', MOA / 2],
-  ['moa8', '⅛ MOA', MOA / 8], ['moa1', '1 MOA', MOA], ['mrad025', '0,025 MRAD', .25], ['mrad05', '0,05 MRAD', .5],
-  ['cm05', '0,5 cm / 100 m', .5], ['cm13', '1,3 cm / 100 m', 1.3], ['cm2', '2 cm / 100 m', 2], ['zoll4', '¼ Zoll / 100 yd', ZOLL_100YD / 4]];
+  ['moa8', 'MOA: ⅛ je Klick', MOA / 8], ['moa4', 'MOA: ¼ je Klick', MOA / 4], ['moa2', 'MOA: ½ je Klick', MOA / 2], ['moa1', 'MOA: 1 je Klick', MOA],
+  ['mrad025', 'MRAD: 0,025 je Klick', .25], ['mrad05', 'MRAD: 0,05 je Klick', .5], ['mrad', 'MRAD: 0,1 je Klick', 1],
+  ['cm05', 'Zentimeter: 0,5 auf 100 m', .5], ['cm', 'Zentimeter: 1 auf 100 m', 1], ['cm13', 'Zentimeter: 1,3 auf 100 m', 1.3], ['cm2', 'Zentimeter: 2 auf 100 m', 2],
+  ['zoll4', 'Zoll: ¼ auf 100 yd', ZOLL_100YD / 4]];
 const EINHEITEN = {cm:1, mm:.1, moa:MOA, mrad:10, zoll:ZOLL_100YD};   // je Einheit: cm auf 100 m
 
 function zahl(t){ const s = String(t ?? '').trim().replace(',', '.'); return /^-?(\d+(\.\d*)?|\.\d+)$/.test(s) ? +s : NaN; }
