@@ -175,6 +175,7 @@ function bericht(w, seat){
     zuege.forEach((x, i) => L.push(`<p><b>Zug ${i + 1} von ${esc(seat.n)} aus:</b> ${imWind(seat, x, w) ? 'liegt in deiner Windrichtung.' : 'liegt nicht in deiner Windrichtung.'}</p>`));
     z.obs.filter(o => o.p.length).forEach(o => L.push(`<p><b>${esc(beobText(o))}</b>${o.txt ? ' (' + esc(o.txt) + ')' : ''}: ${imWind(seat, o.p, w) ? 'lag (teilweise) in' : 'außerhalb der'} Windrichtung von ${esc(seat.n)}.</p>`));
   }
+  z.obs.filter(o => o.p.length && o.w).forEach(o => L.push(`<p class="kmeta">${esc(beobText(o))}: gesehen bei ${esc(RW.wetterText(o.w))}.</p>`));
   L.push('<p class="kmeta">Geruchsfeld zeigt nur die Richtung, keine Reichweite. Die Karte wird als genordet angenommen.</p>');
   $('#azAus').innerHTML = L.join('');
   empfehlung(w);
@@ -193,6 +194,25 @@ function empfehlung(w){
   const sued = w.d > 90 && w.d < 270 ? '<p><b>Achtung:</b> Wind mit Südanteil, laut deiner Wind-Regel ungünstig.</p>' : '';
   zeige((frei.length ? `<p style="font:700 22px/1.2 var(--tf)">Sitz ${frei.map(r => esc(r.n)).join(' · ')}</p>` : '<p>Von jedem Stand zieht der Wind zu einem gesehenen Zug.</p>')
     + sued + `<p class="kmeta">Wind aus ${dirName(w.d)}. Meine Schlussfolgerung aus ${linien.length} eingezeichneten ${linien.length === 1 ? 'Zug' : 'Zügen'}: Von diesen Ständen zieht dein Wind nicht dorthin, sie liegen am nächsten. Ob das Wild wieder kommt und das Schussfeld frei ist, weißt nur du.</p>`);
+}
+
+// Wind und Temperatur zum Zeitpunkt jeder Beobachtung (Ort: Reviermitte). Ohne Netz später nachgeholt.
+let holtWetter = false;
+async function wetterNachholen(){
+  if (holtWetter || !A.ok || !A.z || !navigator.onLine || !RW.wetterAn) return;
+  holtWetter = true;
+  const z = A.z, c = centerLL();
+  let neu = false;
+  for (const o of z.obs.slice()) {
+    if (!o.p.length || o.w != null || !o.d || !o.uhr) continue;
+    const ts = new Date(`${o.d}T${o.uhr}`).getTime();
+    if (isNaN(ts)) continue;
+    const w = await RW.wetterAn([c.lat, c.lng], ts);
+    if (A.z !== z) break;
+    if (w !== null && z.obs.includes(o)) { o.w = w; neu = true; }
+  }
+  holtWetter = false;
+  if (neu) geaendert();
 }
 
 /* ---------- Bedienen ---------- */
@@ -272,7 +292,7 @@ svg.addEventListener('click', e => {
   merkeSchritt();
   if (mode === 's') { const s = beim(34); z.seat = s ? {n:s.n, x:s.x, y:s.y} : {n:'freier Platz', x, y}; }
   else if (mode === 'g') { let o = z.geo[z.geo.length - 1]; if (!o || o.done || o.k !== geoArt) z.geo.push(o = {k:geoArt, p:[]}); o.p.push(p); }
-  else if (mode === 'b') { if (!z.obs.length) z.obs.push({p:[], ...meta()}); const o = z.obs[z.obs.length - 1]; if (!o.p.length) Object.assign(o, meta()); o.p.push(p); }
+  else if (mode === 'b') { if (!z.obs.length) z.obs.push({p:[], ...meta()}); const o = z.obs[z.obs.length - 1]; if (!o.p.length) Object.assign(o, meta()); o.p.push(p); clearTimeout(wetterNachholen.t); wetterNachholen.t = setTimeout(wetterNachholen, 4000); }
   else { const a = mode === 'p' ? z.ways : z.tr; if (!a.length) a.push([]); a[a.length - 1].push(p); }
   geaendert();
 });
@@ -334,10 +354,11 @@ async function laden(){
   const kopf = await sb.from('ansitzkarte').select('updated_at').maybeSingle();
   if (kopf.error || !kopf.data || A.user !== id || A.offen) return;
   const neu = Date.parse(kopf.data.updated_at);
-  if (A.daten && neu === A.geaendert) return;
+  if (A.daten && neu === A.geaendert) return wetterNachholen();
   const voll = await sb.from('ansitzkarte').select('daten,zeichnungen').maybeSingle();
   if (voll.error || !voll.data || A.user !== id || A.offen) return;
   A.daten = voll.data.daten; A.z = voll.data.zeichnungen; A.geaendert = neu; verlauf = []; merken();
+  wetterNachholen();
   if (!box.hidden) anzeigen();
 }
 $('#azDatei').onchange = async e => {

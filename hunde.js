@@ -61,11 +61,24 @@ const dauer = ms => { const m = Math.max(0, Math.round(ms / 60e3)); return m < 6
 const stehzeit = f => (f.nach ? f.nach.ts : Date.now()) - f.ende;
 const rasseVon = id => RASSEN.find(r => r.id === id) || RASSEN[0];
 const wetterText = w => !w ? '' : `${Math.round(w.t)} °C, Wind ${Math.round(w.s)} km/h aus ${dirName(w.d)}`;
-async function wetter(p){
+// ts fehlt = jetzt. Ergebnis: Werte, false = für diesen Zeitpunkt gibt es nichts (mehr als 92 Tage her), null = später erneut versuchen
+async function wetter(p, ts){
+  const alter = ts ? Date.now() - ts : 0, stunde = 3600e3, TAGE = 92;
+  if (alter > TAGE * 24 * stunde) return false;
+  if (alter < -stunde) return null;
+  const jetzt = alter < stunde, felder = 'temperature_2m,wind_speed_10m,wind_direction_10m';
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p[0].toFixed(4)}&longitude=${p[1].toFixed(4)}&current=temperature_2m,wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh`);
-    const c = (await r.json()).current;
-    return {t:c.temperature_2m, s:c.wind_speed_10m, d:c.wind_direction_10m};
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p[0].toFixed(4)}&longitude=${p[1].toFixed(4)}&wind_speed_unit=kmh`
+      + (jetzt ? `&current=${felder}` : `&hourly=${felder}&timeformat=unixtime&forecast_days=1&past_days=${Math.min(TAGE, Math.ceil(alter / (24 * stunde)) + 1)}`));
+    const j = await r.json();
+    let c = j.current;
+    if (!jetzt) {
+      const z = j.hourly.time, i = z.reduce((b, x, n) => Math.abs(x * 1000 - ts) < Math.abs(z[b] * 1000 - ts) ? n : b, 0);
+      if (Math.abs(z[i] * 1000 - ts) > stunde) return null;
+      c = Object.fromEntries(felder.split(',').map(k => [k, j.hourly[k][i]]));
+    }
+    const w = {t:c.temperature_2m, s:c.wind_speed_10m, d:c.wind_direction_10m};
+    return Object.values(w).some(x => x == null) ? null : w;
   } catch(e) { return null; }
 }
 
@@ -345,6 +358,7 @@ async function abgleich(){
 addEventListener('online', abgleich);
 if (sb) sb.auth.onAuthStateChange((ev, s) => { if (s && (ev === 'INITIAL_SESSION' || ev === 'SIGNED_IN')) setTimeout(abgleich, 500); });
 RW.hunde = {D, ablegen, merken};
+RW.wetterAn = wetter; RW.wetterText = wetterText;
 RW.faehrtenOffen = () => Object.keys(D.queue).length + (lauf ? 1 : 0);
 
 // Nach einem Neuladen mitten in der Fährte weiter aufzeichnen

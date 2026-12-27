@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css" integrity="sha384-nfYqa/3Xh7kCl9/bO8fCcmqGuhuVWAle+CQgdE/LdgaQiO6fSkKh8C0fLdCVrrQJ" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=75">
+<link rel="stylesheet" href="app.css?v=76">
 </head>
 <body>
 <div id="map"></div>
@@ -144,6 +144,28 @@
   <button type="button" aria-label="Schließen">×</button>
   Als App installieren: unten auf <b>Teilen</b> <span aria-hidden="true">⬆︎</span> tippen, dann <b>„Zum Home-Bildschirm“</b>.
 </div>
+<div id="buch" class="ov" hidden>
+  <div class="sh">
+    <div class="sh-head"><h2>Revierbuch</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
+    <div class="chips" id="rbArt"></div>
+    <div class="kirow rbzeit"><label class="kfld">Datum<input id="rbDatum" type="date"></label><label class="kfld">Uhrzeit<input id="rbUhr" type="time"></label></div>
+    <div class="kmeta" id="rbOrt"></div>
+    <div id="rbKarte"></div>
+    <div class="kmeta">Auf die Karte oder einen Sitz tippen, Marker ziehen.</div>
+    <button class="kgo alt" id="rbHier" type="button">Mein Standort</button>
+    <label class="kfld">Sitz wählen<select id="rbSitz"></select></label>
+    <label class="kfld">Wildart<input id="rbWild" list="rbWildListe" maxlength="40" autocomplete="off"></label>
+    <datalist id="rbWildListe"></datalist>
+    <label class="kfld">Anzahl<input id="rbAnz" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+    <label class="kfld">Notiz<textarea id="rbText" rows="3" maxlength="1000"></textarea></label>
+    <div class="kmeta">Wind und Temperatur kommen automatisch dazu (Open-Meteo), ohne Netz später.</div>
+    <button class="kgo" id="rbSpeichern" type="button">Eintrag speichern</button>
+    <button class="kgo alt" id="rbAbbrechen" type="button" hidden>Bearbeiten abbrechen</button>
+    <div class="klbl">Einträge</div>
+    <div id="rbListe"></div>
+    <p class="kmeta" id="rbStand"></p>
+  </div>
+</div>
 <div id="hunde" class="ov" hidden>
   <div class="sh">
     <div class="sh-head"><h2>Hundeausbildung</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
@@ -184,23 +206,24 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.js" integrity="sha384-7CTDkMmRSjHvjl8ftuwzLq/ogrEnsuNoi3825eH06KuMNWWwcfaNIHol5+I3EAzO" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
-<script src="basis.js?v=75"></script>
-<script src="karte.js?v=75"></script>
-<script src="wetter.js?v=75"></script>
-<script src="werkzeuge.js?v=75"></script>
-<script src="strecke.js?v=75"></script>
-<script src="kirr.js?v=75"></script>
-<script src="app.js?v=75"></script>
-<script src="aufgaben.js?v=75"></script>
-<script src="drueckjagd.js?v=75"></script>
-<script src="wildkamera.js?v=75"></script>
-<script src="jagdplan.js?v=75"></script>
-<script src="waffen.js?v=75"></script>
-<script src="einschiessen-rechnen.js?v=75"></script>
-<script src="einschiessen-foto.js?v=75"></script>
-<script src="einschiessen.js?v=75"></script>
-<script src="ansitz.js?v=75"></script>
-<script src="hunde.js?v=75"></script>
-<script src="uebungen.js?v=75"></script>
+<script src="basis.js?v=76"></script>
+<script src="karte.js?v=76"></script>
+<script src="wetter.js?v=76"></script>
+<script src="werkzeuge.js?v=76"></script>
+<script src="strecke.js?v=76"></script>
+<script src="kirr.js?v=76"></script>
+<script src="app.js?v=76"></script>
+<script src="aufgaben.js?v=76"></script>
+<script src="drueckjagd.js?v=76"></script>
+<script src="wildkamera.js?v=76"></script>
+<script src="jagdplan.js?v=76"></script>
+<script src="waffen.js?v=76"></script>
+<script src="einschiessen-rechnen.js?v=76"></script>
+<script src="einschiessen-foto.js?v=76"></script>
+<script src="einschiessen.js?v=76"></script>
+<script src="ansitz.js?v=76"></script>
+<script src="hunde.js?v=76"></script>
+<script src="uebungen.js?v=76"></script>
+<script src="revierbuch.js?v=76"></script>
 </body>
 </html>

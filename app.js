@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {
     menu.insertBefore(g, ver);
     return kopf;
   };
-  gruppe('Jagd', ['#bStrecke', '#bPlan', '#bHunt', '#bAnsitz']);
+  gruppe('Jagd', ['#bStrecke', '#bPlan', '#bBuch', '#bHunt', '#bAnsitz']);
   gruppe('Revier', ['#bTasks', '#bKirr', '#bWild', '#bOffline']);
   menu.insertBefore($('#bHunde'), ver);
   gruppe('Ausrüstung', ['#bWaffen', '#bEinschiessen']);
@@ -71,7 +71,7 @@ updatesPunkt();
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js und ?v= bei den eigenen Dateien). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 75;
+const APP_VERSION = 76;
 const VERSION_TEXT = '1.' + APP_VERSION;   // so wird die Nummer angezeigt
 $('#ver').textContent = 'Version ' + VERSION_TEXT;
 // Das Handy bitten, die gespeicherten Daten (Strecke mit Fotos) nicht von sich aus zu löschen
@@ -204,10 +204,10 @@ $('#fLogin').onsubmit = async e => {
 };
 
 // Lokale Kopien privater Daten (Abmelden, Kontowechsel)
-const purgeLocal = () => { try { [LS, 'revierteam.v1', KLS, 'drueckjagd.v1', 'wildkamera.v1', 'revierwaffen.v1', 'revierfaehrten.v1', 'revierfaehrten.lauf'].forEach(k => localStorage.removeItem(k)); } catch(e) {} };
+const purgeLocal = () => { try { [LS, 'revierteam.v1', KLS, 'drueckjagd.v1', 'wildkamera.v1', 'revierwaffen.v1', 'revierfaehrten.v1', 'revierfaehrten.lauf', 'revierbuch.v1'].forEach(k => localStorage.removeItem(k)); } catch(e) {} };
 
 armButton($('#bLogout'), 'Wirklich abmelden?', async () => {
-  const offen = pending() + KD.queue.length + (window.RW && RW.waffenOffen ? RW.waffenOffen() : 0) + (window.RW && RW.faehrtenOffen ? RW.faehrtenOffen() : 0);
+  const offen = pending() + KD.queue.length + (window.RW && RW.waffenOffen ? RW.waffenOffen() : 0) + (window.RW && RW.faehrtenOffen ? RW.faehrtenOffen() : 0) + (window.RW && RW.buchOffen ? RW.buchOffen() : 0);
   if (offen && !confirmLogout) { confirmLogout = true; toast(`${offen} Änderung(en) noch nicht in der Cloud – nochmal „Abmelden“ zum Verwerfen.`, 4000); return; }
   try { await sb.auth.signOut({scope:'local'}); } catch(e) {}
   purgeLocal(); try { localStorage.removeItem('rw.user'); } catch(e) {}
