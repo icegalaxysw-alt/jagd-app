@@ -111,7 +111,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   #waffen [hidden]{display:none}
   #waffen input[type=range]{width:100%;accent-color:var(--accent);min-height:32px;margin:0}
   #waffen h3{margin:18px 0 8px;font:700 17px/1.2 var(--tf);color:var(--accent)}
-  #waffen p{margin:6px 0;line-height:1.4;font-size:14.5px}
+  #waffen p{margin:6px 0;line-height:1.4;font-size:14.5px;overflow-wrap:anywhere}
   #waffen .wf-m{color:var(--muted);font-size:13.5px}
   #waffen .sh-head{position:sticky;top:-14px;z-index:1;background:var(--bg);padding:10px 0 6px;gap:10px}
   #wfKurz{margin-left:auto;padding:5px 10px;border:2px solid var(--line);border-radius:10px;font-size:14px}
@@ -349,7 +349,17 @@ $('#bPlan').insertAdjacentHTML('afterend', '<button id="bWaffen" role="menuitem"
 const gate = () => { $('#bWaffen').hidden = !W.admin; if (!W.admin) zu(); };
 async function laden(){
   if (!sb || !W.admin || !navigator.onLine) return;
-  const id = W.user, a = await Promise.all(['waffen_modelle', 'waffen_laeufe', 'munition', 'schalldaempfer'].map(t => sb.from(t).select('*')));
+  // Supabase liefert höchstens 1000 Zeilen je Abruf, darum seitenweise
+  const alle = async t => {
+    const zeilen = [];
+    for (let von = 0; ; von += 1000) {
+      const a = await sb.from(t).select('*').order(t === 'waffen_laeufe' ? 'modell_id' : 'id').order(t === 'waffen_laeufe' ? 'kaliber' : 'id').range(von, von + 999);
+      if (a.error) return a;
+      zeilen.push(...a.data);
+      if (a.data.length < 1000) return {data:zeilen};
+    }
+  };
+  const id = W.user, a = await Promise.all(['waffen_modelle', 'waffen_laeufe', 'munition', 'schalldaempfer'].map(alle));
   if (a.some(x => x.error || !x.data.length) || W.user !== id || !W.admin) return;   // Fehler: letzter Stand bleibt
   W.daten = {modelle:a[0].data, laeufe:a[1].data, muni:a[2].data, sd:a[3].data};
   save();
