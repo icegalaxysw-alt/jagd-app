@@ -1,9 +1,10 @@
 # Stand der Jagd-App (27.12.2026, Version 1.62)
 
 ## Letzter Schritt
-1.62: Versionsnummer wird als 1.x angezeigt (intern weiter ganze Zahl).
+Munitionsdaten bereinigt (5 Einträge entfernt), Rechtetest bestanden (27.12.).
 
 ## Erledigt
+- 27.12.: Munitionsdaten: 5 falsche oder unpassende Einträge entfernt, Rechtetest bestanden (Admin)
 - 1.62 (27.12.): Versionsanzeige als 1.x
 - V61 (27.12.): Wildkamera: Zeichen hinter dem Kürzel "AA" im Kameranamen ebenfalls entfernt (Admin)
 - V60 (27.12.): Wildkamera: Vögel als "Vogel", Batterie-Kürzel "AA" im Kameranamen entfernt (Admin)
@@ -14,7 +15,11 @@
 - V53 bis V55 (26.12.): Wildkamera: Ampel, Aussichten je Wildart, Ansitz-Rückmeldung, Wetter, Filter Reh- oder Damwild
 
 ## In Arbeit
-- Munitionsdaten: 5 falsche oder unpassende Einträge löschen, danach Rechtetest.
+- Nichts.
+
+## Bekannte Fehler
+- Wildkamera (27.12.): Fotos der Kameras DJBOCK und KRONENRIEDE aus dem Postfach wurden nicht an die
+  Foto-Auswertung übermittelt und nicht in der App angezeigt. Ursache noch nicht geprüft.
 
 ## Als Nächstes
 Reihenfolge noch nicht festgelegt.
