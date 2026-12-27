@@ -118,3 +118,22 @@ console.log(`${n} Tests bestanden.`);
   assert.deepStrictEqual(datenAus('set', {lauf:'w:0', muni:'', name:'A'}), {lauf:'w:0'});
   console.log('OK: Sets');
 }
+/* Einschießdaten */
+{
+  const assert = require('assert'), {datenAus, schussFehler, schuesseVon, schussText} = require('./waffen.js');
+  const gut = {datum:'2026-12-27', entfernung:'100', hochtief:'hoch', hoch_cm:'4', seite:'', seite_cm:'', sd:'1', nacht:'', set:'s'};
+  assert.strictEqual(schussFehler(gut), '');
+  assert.strictEqual(schussFehler({...gut, datum:''}), 'Bitte ein Datum wählen');
+  assert.strictEqual(schussFehler({...gut, entfernung:'0'}), 'Bitte die Entfernung in Metern eintragen');
+  assert.strictEqual(schussFehler({...gut, hochtief:''}), 'Bitte bei hoch/tief Richtung und cm zusammen eintragen');
+  assert.strictEqual(schussFehler({...gut, seite:'links'}), 'Bitte bei links/rechts Richtung und cm zusammen eintragen');
+  assert.strictEqual(schussFehler({...gut, hoch_cm:'-2'}), 'Bitte bei hoch/tief Richtung und cm zusammen eintragen');
+  assert.strictEqual(schussFehler({...gut, hochtief:'', hoch_cm:'0'}), '');
+  assert.deepStrictEqual(datenAus('schiessen', gut), {set:'s', datum:'2026-12-27', entfernung:'100', hochtief:'hoch', hoch_cm:'4', sd:'1'});
+  const z = (id, datum, x = {}) => ({id, art:'schiessen', geaendert:id, daten:{set:'s', datum, entfernung:'100'}, ...x});
+  const teile = {a:z('a', '2026-01-05'), b:z('b', '2026-03-01'), c:z('c', '2026-03-01'), weg:z('d', '2026-05-01', {geloescht:true}), f:z('f', '2026-06-01', {daten:{set:'anderes'}})};
+  assert.deepStrictEqual(schuesseVon(teile, 's').map(t => t.id), ['c', 'b', 'a']);
+  assert.strictEqual(schussText({daten:datenAus('schiessen', {...gut, muni:'Evo', seite:'links', seite_cm:'1,5'})}), '100 m · 4 cm hoch · 1,5 cm links · mit Schalldämpfer · Evo');
+  assert.strictEqual(schussText({daten:{entfernung:'50', hoch_cm:'0'}}), '50 m · Höhe passt');
+  console.log('OK: Einschießdaten');
+}

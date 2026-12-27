@@ -95,9 +95,12 @@ const ARTEN = {
   sonstiges:['Sonstiges', []]
 };
 const text = v => String(v ?? '').trim();
+// Einschießeintrag: eigene Zeile (art 'schiessen'), daten.set verweist auf das Set; kein Knopf unter "Neu anlegen"
+const SCHUSS = ['set', 'datum', 'entfernung', 'hochtief', 'hoch_cm', 'seite', 'seite_cm', 'sd', 'nacht', 'muni'];
 // Nur die Felder der Art speichern, leere weglassen
 function datenAus(art, w){
   const nur = (o, felder) => Object.fromEntries(felder.filter(f => text(o[f])).map(f => [f, text(o[f])]));
+  if (art === 'schiessen') return nur(w, SCHUSS);
   if (art !== 'waffe' && art !== 'drilling') return nur(w, ARTEN[art][1].map(f => f[0]));
   const alle = (w.laeufe || []).map(l => nur(l, ['kaliber', 'drall', 'lauf'])), voll = alle.filter(l => Object.keys(l).length);
   return voll.length ? {laeufe:art === 'drilling' ? alle : voll} : {};   // beim Drilling bleibt jeder Lauf an seinem Platz
@@ -121,6 +124,25 @@ const laeufeVon = teile => Object.values(teile).filter(t => !t.geloescht && (t.a
   .flatMap(t => ((t.daten || {}).laeufe || []).map((l, i) => l.kaliber ? {wert:t.id + ':' + i, waffe:t, lauf:l, text:`${t.name} – ${t.art === 'drilling' ? `Lauf ${i + 1}: ` : ''}${l.kaliber}`} : null).filter(Boolean));
 const passendeMuni = (teile, kal) => Object.values(teile).filter(t => !t.geloescht && t.art === 'muni' && (t.daten || {}).kaliber === kal);
 const setsMit = (teile, id) => Object.values(teile).filter(t => !t.geloescht && t.art === 'set' && Object.entries(t.daten || {}).some(([k, v]) => k === 'lauf' ? v.split(':')[0] === id : v === id));
+/* ---------- Einschießen ---------- */
+function schussFehler(w){
+  if (!text(w.datum)) return 'Bitte ein Datum wählen';
+  if (!(zahl(w.entfernung) > 0)) return 'Bitte die Entfernung in Metern eintragen';
+  for (const [r, cm, was] of [['hochtief', 'hoch_cm', 'hoch/tief'], ['seite', 'seite_cm', 'links/rechts']]) {
+    const t = text(w[cm]), v = zahl(t);
+    if (t ? !(v >= 0) || (v > 0 && !w[r]) : w[r]) return `Bitte bei ${was} Richtung und cm zusammen eintragen`;
+  }
+  return '';
+}
+// neuester Eintrag zuerst, am selben Tag der zuletzt gespeicherte
+const schuesseVon = (teile, setId) => Object.values(teile).filter(t => !t.geloescht && t.art === 'schiessen' && (t.daten || {}).set === setId)
+  .sort((a, b) => String(b.daten.datum).localeCompare(String(a.daten.datum)) || String(b.geaendert).localeCompare(String(a.geaendert)));
+function schussText(t){
+  const d = t.daten || {};
+  const lage = (cm, r, passt) => !d[cm] ? '' : zahl(d[cm]) === 0 ? passt : `${d[cm]} cm ${d[r]}`;
+  return [d.entfernung + ' m', lage('hoch_cm', 'hochtief', 'Höhe passt'), lage('seite_cm', 'seite', 'Seite passt'),
+    d.sd && 'mit Schalldämpfer', d.nacht && 'mit Vorsatzgerät', d.muni].filter(Boolean).join(' · ');
+}
 // Felder des Drallrechners für ein Set; null, wenn der Lauf fehlt oder kein Kugelkaliber hat
 function setRechner(teile, set, daten){
   const s = set.daten || {}, gewaehlt = laeufeVon(teile).find(x => x.wert === s.lauf);
@@ -149,7 +171,7 @@ function mischen(lokal, server, offen){
   for (const id of Object.keys(offen)) if (lokal[id]) neu[id] = lokal[id];
   return neu;
 }
-if (typeof window === 'undefined') { module.exports = {laeufeVon, passendeMuni, setsMit, setRechner, auswahl, laufKaliber, SCHROT, ARTEN, mischen, teilFehler, datenAus, stabilitaet, noetigerDrall, schaetzeLaenge, v0Lauf, stufe, drallMm, zahl, KALIBER, zollText, kaliberFuer, drallFuer, muniWerte, keineJagd, muniSg, topMuni}; return; }
+if (typeof window === 'undefined') { module.exports = {schussFehler, schuesseVon, schussText, laeufeVon, passendeMuni, setsMit, setRechner, auswahl, laufKaliber, SCHROT, ARTEN, mischen, teilFehler, datenAus, stabilitaet, noetigerDrall, schaetzeLaenge, v0Lauf, stufe, drallMm, zahl, KALIBER, zollText, kaliberFuer, drallFuer, muniWerte, keineJagd, muniSg, topMuni}; return; }
 
 const RW = window.RW;
 if (!RW) return;
@@ -469,6 +491,7 @@ const muniFeld = (n, l, wert) => `<label>${l}<select data-w="${n}" hidden></sele
 const modellVon = (her, mod) => W.daten && W.daten.modelle.find(x => x.hersteller === her && x.modell === mod);
 function formZeigen(t){
   form = {id:t.id || crypto.randomUUID(), art:t.art, neu:!t.id};
+  if (t.art === 'schiessen') return schussZeigen(t);
   const d = t.daten || {}, a = ARTEN[t.art];
   const set = t.art === 'set';
   const felder = set ? setFelder(d) : a[1].map(([n, l]) => n === 'bauart' ? wahlFeld(n, l, d[n], ['Vorsatzgerät', 'Handgerät', 'Zielgerät'])
@@ -489,16 +512,42 @@ function formZeigen(t){
     <div class="wf-g"><div class="b">${eingabe('notiz', 'Notiz', t.notiz, 'maxlength="500"')}</div></div>
     <p id="wfFehler" role="alert"></p>
     <div class="wf-akt"><button type="button" class="wf-b" data-ok>Speichern</button><button type="button" class="wf-b" data-ab>Abbrechen</button>${form.neu ? '' : '<button type="button" class="wf-b" data-weg>Löschen</button>'}</div>
-    ${set ? '<div class="wf-akt"><button type="button" class="wf-b" data-rechner>Im Drallrechner öffnen</button></div>' : ''}`;
+    ${set ? '<div class="wf-akt"><button type="button" class="wf-b" data-rechner>Im Drallrechner öffnen</button></div>' : ''}
+    ${set && !form.neu ? schussListe(form.id) : ''}`;
+  if (set) form.start = JSON.stringify(formWerte());
   vorschlaege();
   box.querySelector('.sh').scrollTop = 0;
 }
+const schussListe = setId => `<h3>Einschießen</h3>
+  <div class="wf-akt"><button type="button" class="wf-b" data-schuss>Neuer Eintrag</button></div>
+  ${schuesseVon(W.teile, setId).map(t => `<div class="wf-z"><button type="button" class="wf-n" data-teil="${esc(t.id)}">${esc(datumText(t.daten.datum))}<small>${esc(schussText(t))}</small>${t.notiz ? `<small>${esc(t.notiz)}</small>` : ''}</button></div>`).join('') || '<p class="wf-m">Noch kein Eintrag.</p>'}`;
+const datumText = s => String(s || '').split('-').reverse().join('.');
+const haken = (n, l, an) => `<label class="wf-h b"><input data-e="${n}" type="checkbox"${an ? ' checked' : ''}>${l}</label>`;
+// Formular eines Einschießeintrags; t ohne id = neu, dann aus dem Set vorbelegt
+function schussZeigen(t){
+  const setId = (t.daten || {}).set, set = W.teile[setId], s = (set && set.daten) || {};
+  const d = t.id ? t.daten : {datum:new Date().toLocaleDateString('sv'), entfernung:'100', sd:lebt(W.teile, s.sd) ? '1' : '',
+    nacht:lebt(W.teile, s.nacht) ? '1' : '', muni:(lebt(W.teile, s.muni) || {}).name || ''};
+  form = {id:t.id || crypto.randomUUID(), art:'schiessen', neu:!t.id, set:setId, muni:d.muni || ''};
+  $('#wfTeile').innerHTML = `<h3>Einschießen: ${form.neu ? 'neu' : 'ändern'}</h3>
+    <p class="wf-m">${esc([set && set.name, form.muni].filter(Boolean).join(' · '))}</p><div class="wf-g">
+      <div class="b"><label>Datum<input data-e="datum" type="date" value="${esc(d.datum || '')}"></label></div>
+      <div class="b">${eingabe('entfernung', 'Entfernung (m)', d.entfernung, 'inputmode="numeric"')}</div>
+      ${wahlFeld('hochtief', 'Treffer hoch/tief', d.hochtief, ['hoch', 'tief'])}${eingabe('hoch_cm', 'Abstand (cm)', d.hoch_cm, 'inputmode="decimal" aria-label="Abstand hoch/tief in cm"')}
+      ${wahlFeld('seite', 'Treffer links/rechts', d.seite, ['links', 'rechts'])}${eingabe('seite_cm', 'Abstand (cm)', d.seite_cm, 'inputmode="decimal" aria-label="Abstand links/rechts in cm"')}
+      ${haken('sd', 'Mit Schalldämpfer', d.sd)}${haken('nacht', 'Mit Vorsatzgerät', d.nacht)}
+      <div class="b">${eingabe('notiz', 'Notiz', t.notiz, 'maxlength="500"')}</div></div>
+    <p id="wfFehler" role="alert"></p>
+    <div class="wf-akt"><button type="button" class="wf-b" data-ok>Speichern</button><button type="button" class="wf-b" data-ab>Abbrechen</button>${form.neu ? '' : '<button type="button" class="wf-b" data-weg>Löschen</button>'}</div>`;
+  box.querySelector('.sh').scrollTop = 0;
+}
+const zurueckZumSet = setId => formZeigen(W.teile[setId]);
 const fw = (n, wurzel = $('#wfTeile')) => wurzel.querySelector(`[data-e="${n}"]`);
 // Listen auffrischen und Werte aus den Nachschlagetabellen vorschlagen
 function vorschlaege(geaendert){
   const d = W.daten; if (!d || !form) return;
   const art = form.art, wahl = geaendert === 'hersteller' || geaendert === 'modell';
-  if (art === 'set') return;
+  if (art === 'set' || art === 'schiessen') return;
   const her = fw('hersteller') ? text(fw('hersteller').value) : '';
   if (geaendert === 'hersteller' && LISTEN[art]) fw('modell').value = '';
   const mod = text(fw('modell').value), kal = fw('kaliber') && fw('kaliber').value;
@@ -548,12 +597,18 @@ function merken(zeile){
 }
 function formWerte(){
   const w = {art:form.art};
-  $('#wfTeile').querySelectorAll('[data-e]').forEach(e => { if (!e.closest('.wf-lauf')) w[e.dataset.e] = e.value; });
+  $('#wfTeile').querySelectorAll('[data-e]').forEach(e => { if (!e.closest('.wf-lauf')) w[e.dataset.e] = e.type === 'checkbox' ? (e.checked ? '1' : '') : e.value; });
   w.laeufe = [...$('#wfTeile').querySelectorAll('.wf-lauf')].map(z => Object.fromEntries(['kaliber', 'drall', 'lauf'].map(n => [n, fw(n, z).value])));
   return w;
 }
 function speichern(){
   const w = formWerte();
+  if (form.art === 'schiessen') {
+    const fehler = schussFehler(w), setId = form.set;
+    if (fehler) { $('#wfFehler').textContent = fehler; return; }
+    merken({id:form.id, art:'schiessen', name:datumText(w.datum), hersteller:null, modell:null, notiz:text(w.notiz) || null, daten:datenAus('schiessen', {...w, set:setId, muni:form.muni}), geloescht:false});
+    zurueckZumSet(setId); toast('Gespeichert.'); return;
+  }
   const f = teilFehler(w);
   if (f) { $('#wfFehler').textContent = f; fw('name').focus(); return; }
   merken({id:form.id, art:form.art, name:text(w.name), hersteller:text(w.hersteller) || null, modell:text(w.modell) || null, notiz:text(w.notiz) || null, daten:datenAus(form.art, w), geloescht:false});
@@ -607,6 +662,7 @@ $('#wfTeile').addEventListener('input', e => {
     return;
   }
   const n = e.target.dataset.e; if (!n) return;
+  if (form.art === 'schiessen') return;
   if (form.art === 'set') {                       // Lauf gewechselt: nur passende Munition anbieten
     if (n === 'lauf') {
       const g = laeufeVon(W.teile).find(x => x.wert === e.target.value), m = fw('muni');
@@ -626,11 +682,23 @@ box.addEventListener('click', e => {
   else if (k('[data-laufweg]')) k('.wf-lauf').remove();
   else if (k('[data-ok]')) speichern();
   else if (k('[data-rechner]')) imRechner();
-  else if (k('[data-ab]')) { form = null; teileZeigen(); }
+  else if (k('[data-schuss]')) {
+    if (JSON.stringify(formWerte()) !== form.start) $('#wfFehler').textContent = 'Bitte zuerst das Set speichern.', $('#wfFehler').scrollIntoView({block:'center'});
+    else schussZeigen({daten:{set:form.id}});
+  }
+  else if (k('[data-ab]')) { const setId = form.set; form = null; if (setId) zurueckZumSet(setId); else teileZeigen(); }
   else if (k('[data-weg]')) {
     const t = W.teile[form.id];
     const in_ = t ? setsMit(W.teile, t.id).map(x => x.name) : [];
-    if (t && confirm(`„${t.name}“ löschen?${in_.length ? `\n\nSteckt in diesen Sets: ${in_.join(', ')}` : ''}`)) { merken({...t, geloescht:true}); toast('Gelöscht.'); }
+    const mit = t && t.art === 'set' ? schuesseVon(W.teile, t.id) : [], setId = form.set;
+    const frage = !t ? '' : t.art === 'schiessen' ? `Eintrag vom ${t.name} löschen?`
+      : `„${t.name}“ löschen?${in_.length ? `\n\nSteckt in diesen Sets: ${in_.join(', ')}` : ''}${mit.length ? `\n\nAuch die Einschießeinträge (${mit.length}) werden gelöscht.` : ''}`;
+    if (t && confirm(frage)) {
+      for (const x of mit) merken({...x, geloescht:true});
+      merken({...t, geloescht:true});
+      if (setId) zurueckZumSet(setId);
+      toast('Gelöscht.');
+    }
   }
 });
 RW.waffenOffen = () => Object.keys(W.teileOffen).length + Object.keys(W.favOffen).length;

@@ -1,9 +1,10 @@
-# Stand der Jagd-App (27.12.2026, Version 1.66)
+# Stand der Jagd-App (27.12.2026, Version 1.67)
 
 ## Letzter Schritt
-1.66 (27.12.): Meine Ausrüstung: Munition mit Auswahllisten, Sets mit Übergabe an den Drallrechner (nur Admin).
+1.67 (27.12.): Meine Ausrüstung: Einschießdaten je Set (nur Admin). Live, am Handy noch nicht ausprobiert.
 
 ## Erledigt
+- 1.67 (27.12.): Einschießdaten je Set, mehrere Einträge, neuester oben, auch offline (Admin)
 - 1.66 (27.12.): Munition per Auswahlliste (oder „nicht in der Liste“), Sets, „Im Drallrechner öffnen“ (Admin)
 - 1.65 (27.12.): Auswahllisten, Drilling, 119 Zielfernrohre von Zeiss, Leica, Meopta, DDoptics aus Herstellerquellen (Admin)
 - 1.64 (27.12.): Wildkamera: Aufräumen alter Bilder (Fehlauslöser 7 Tage, Menschen 14, Tiere 3 Monate, erledigte Mails 30), läuft vorerst nur als Testlauf (Admin)
@@ -29,7 +30,7 @@
 ## Als Nächstes
 Reihenfolge noch nicht festgelegt.
 - Wildkamera-Aufräumen scharf schalten (`--loeschen` in `wildart-erkennung.yml`), nach Ansicht des Testlaufs.
-- Meine Ausrüstung am Handy ausprobieren (Version 1.66).
+- Meine Ausrüstung am Handy ausprobieren (Version 1.67).
 - Meine Ausrüstung 2c: Einschießdaten je Set (Felder noch bestätigen).
 - Munition: fehlende Sorten ergänzen, RWS zuerst.
 
