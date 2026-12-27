@@ -22,6 +22,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   #es button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);font-weight:700}
   #es button.haupt{background:var(--accent);color:var(--accInk);font-weight:700}
   #es .x{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:none;font-size:22px}
+  #es .sym{width:20px;height:20px;margin-right:8px;vertical-align:-4px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--accent)}
   #es .liste{display:flex;flex-direction:column;gap:8px}
   #es .liste button{text-align:left;padding:10px 12px}
   #es .liste b{display:block;font-family:var(--tf);font-size:17px}
@@ -48,6 +49,18 @@ document.body.insertAdjacentHTML('beforeend', `<div id="es" class="ov" hidden><d
 const box = document.getElementById('es'), inhalt = document.getElementById('esInhalt'), titel = document.getElementById('esTitel');
 
 /* ---------- Bausteine ---------- */
+// eigene Strich-Symbole, Farbe aus dem Design (auch Nachtmodus)
+const SYMBOLE = {
+  treffer:'<path d="M14 11 7 18M7 13v5h5"/><path d="M15 5h.01M19 7h.01M17 10h.01" stroke-width="3.2"/>',
+  anleitung:'<path d="M3 20h5v-5h5v-5h5V5h3"/>',
+  blatt:'<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M10 10h4v4h-4z" fill="currentColor"/>',
+  bahn:'<path d="M3 16C8 6 15 6 21 18"/><path d="M3 16h18" stroke-dasharray="2 3"/>',
+  kurz:'<path d="M3 8h8M3 5v6M11 5v6M3 17h18M3 14v6M21 14v6"/>',
+  visier:'<path d="M3 9h5v6h8V9h5M12 21V9"/>',
+  mass:'<rect x="3" y="8" width="18" height="8" rx="1"/><path d="M7 8v3M11 8v4M15 8v3M19 8v4"/>',
+  foto:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'
+};
+const sym = n => `<svg class="sym" viewBox="0 0 24 24" aria-hidden="true">${SYMBOLE[n]}</svg>`;
 const feld = (k, l, ph = '', im = 'decimal') => `<label>${l}<input type="text" inputmode="${im}" autocomplete="off" data-f="${k}" placeholder="${ph}" value="${RW.esc(E.f[k])}"></label>`;
 const seg = (k, opts) => `<div class="seg">${opts.map(([v, t]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${String(E.f[k]) === v}">${t}</button>`).join('')}</div>`;
 const wahl = (k, l, opts) => `<label>${l}<select data-f="${k}">${opts.map(([v, t]) => `<option value="${v}"${E.f[k] === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
@@ -99,7 +112,7 @@ function klickErg(kurz){
     ${Math.max(Math.abs(c.seite), Math.abs(c.hoehe)) > 60 ? '<p class="warn">Ungewöhnlich viel Verstellung. Montage, Entfernung und Klickmaß kontrollieren.</p>' : ''}${info}`;
 }
 const treffer = () => `<h3>Deine Einschläge</h3><p class="m">Je Schuss den Abstand zum Ziel in cm, erst seitlich, dann in der Höhe.</p>
-  <button type="button" data-v="foto">📷 Einschläge vom Foto lesen</button>${trefferListe()}
+  <button type="button" data-v="foto">${sym('foto')}Einschläge vom Foto lesen</button>${trefferListe()}
   <div class="seg"><button type="button" data-plus>+ Schuss</button><button type="button" data-neu>Alle löschen</button></div>`;
 const sollFeld = () => `<h3>Wo soll der Treffer sitzen?</h3><div class="g2">${feld('soll', 'Abstand in cm (0 = im Ziel)', '0')}${seg('sollDir', [['T', 'darunter'], ['H', 'darüber']])}</div>`;
 const kurzFelder = () => `<div class="g2">${feld('v0', 'Mündungsgeschwindigkeit V0 (m/s)', 'z. B. 800')}${feld('visier', 'Optik über Lauf (cm)', 'z. B. 4,5')}</div>
@@ -107,9 +120,9 @@ const kurzFelder = () => `<div class="g2">${feld('v0', 'Mündungsgeschwindigkeit
 
 const V = {
   start:{t:'Einschießen', html:() => [
-      ['Am Schießstand', [['rechner', '🔢 Treffer in Klicks umrechnen', 'Abweichungen eingeben oder Foto lesen'], ['gefuehrt', '🧭 Mit Anleitung', 'Eine komplette Runde, Schritt für Schritt']]],
-      ['Vorbereiten', [['scheibe', '🖨️ Zielscheibe drucken', 'Ein Blatt A4'], ['flugbahn', '📈 Treffpunkt auf Entfernung', 'Tabelle aus Munitionsdaten']]],
-      ['Sonderfälle', [['k100', '📐 Nur kurze Bahn da', 'Trotzdem für 100 m einstellen'], ['kimme', '👁️ Offene Visierung', 'Kimme oder Korn verschieben'], ['einmessen', '📏 Klickmaß unbekannt', 'Aus zwei Serien bestimmen']]]]
+      ['Am Schießstand', [['rechner', sym('treffer') + 'Treffer in Klicks umrechnen', 'Abweichungen eingeben oder Foto lesen'], ['gefuehrt', sym('anleitung') + 'Mit Anleitung', 'Eine komplette Runde, Schritt für Schritt']]],
+      ['Vorbereiten', [['scheibe', sym('blatt') + 'Zielscheibe drucken', 'Ein Blatt A4'], ['flugbahn', sym('bahn') + 'Treffpunkt auf Entfernung', 'Tabelle aus Munitionsdaten']]],
+      ['Sonderfälle', [['k100', sym('kurz') + 'Nur kurze Bahn da', 'Trotzdem für 100 m einstellen'], ['kimme', sym('visier') + 'Offene Visierung', 'Kimme oder Korn verschieben'], ['einmessen', sym('mass') + 'Klickmaß unbekannt', 'Aus zwei Serien bestimmen']]]]
       .map(([kopf, l]) => `<h3>${kopf}</h3><div class="liste">${l.map(([v, b, u]) => `<button type="button" data-v="${v}"><b>${b}</b><small>${u}</small></button>`).join('')}</div>`).join('')},
   rechner:{t:'Treffer → Klicks', html:() => `<div data-erg></div>${treffer()}${sollFeld()}${distanz()}${klickwert()}`, erg:() => klickErg(false)},
   k100:{t:'Kurze Bahn', html:() => `<div data-erg></div><p class="m">Dein Stand ist kürzer als 100 m? Trag bei der Schussentfernung die tatsächlichen Meter ein.</p>${kurzFelder()}${distanz()}${treffer()}${sollFeld()}${klickwert()}`, erg:() => klickErg(true)},
@@ -126,7 +139,7 @@ const V = {
   }, erg:() => klickErg(false)},
   scheibe:{t:'Zielscheibe', html:() => `<p>Drucke das A4-Blatt ohne Verkleinern (Einstellung 100 %).</p>
     <p class="m">Zur Kontrolle: Das dunkle Quadrat misst 3 cm, jedes Kästchen 1 cm. Die Ecken dienen dem Foto als Passmarken.</p>
-    <p><a class="b" href="einschiessen-scheibe.pdf" target="_blank" rel="noopener">🖨️ PDF anzeigen</a></p>
+    <p><a class="b" href="einschiessen-scheibe.pdf" target="_blank" rel="noopener">PDF anzeigen</a></p>
     <p><a class="b" href="einschiessen-scheibe.pdf" download="einschiess-scheibe.pdf">PDF speichern</a></p>`},
   kimme:{t:'Offene Visierung', html:() => `<h3>Weg 1: Aus zwei Serien</h3><p class="m">Serie schießen, Visier um eine bekannte Menge verstellen, zweite Serie schießen. Nur die Höhe oder nur die Seite auf einmal.</p>
       <div class="g2">${feld('kv', '1. Serie: Mitte (cm)', 'hoch/rechts +', 'text')}${feld('km', 'Verstellt (Umdrehungen oder Klicks)', 'hoch/rechts +', 'text')}
@@ -160,7 +173,7 @@ const V = {
         ${g ? `<p>Günstigste Einschießentfernung (höchstens 4 cm hoch): <b>${g.gee} m</b>, auf 100 m dann ${zeig(g.auf100)} cm hoch. Bis ${g.bis} m nicht tiefer als 4 cm.</p>` : ''}<p class="m">Auf dem Stand nachprüfen.</p>`; }},
   visier:{t:'Höhe der Optik', html:() => `<p class="m">Von der Seite messen, nichts abbauen.</p>${feld('spalt', 'Luft zwischen Optikrohr und Lauf (cm)', 'z. B. 1,5')}
       ${wahl('rohr', 'Durchmesser des Mittelrohrs', [['25.4', '25,4 mm'], ['30', '30 mm'], ['34', '34 mm']])}${feld('lauf', 'Dicke des Laufs an dieser Stelle (mm)', 'z. B. 20')}<div data-erg></div>
-      <button type="button" data-v="visierfoto">📷 Stattdessen per Foto messen</button>`,
+      <button type="button" data-v="visierfoto">${sym('foto')}Stattdessen per Foto messen</button>`,
     erg:() => { const h = z('spalt') + z('rohr') / 20 + z('lauf') / 20;
       return h > 0 ? `<p><b>Optik über Lauf: ${zeig(h)} cm</b></p><button type="button" data-visier="${h.toFixed(1)}">Übernehmen</button>` : '<p class="m">Beide Maße eintragen.</p>'; }},
   foto:{t:'Trefferfoto', html:() => `<p class="m">Die ausgedruckte Scheibe möglichst gerade und hell fotografieren, alle vier Eckquadrate im Bild. Das Foto bleibt auf dem Gerät.</p>
