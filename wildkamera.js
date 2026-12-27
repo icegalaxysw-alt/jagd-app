@@ -14,7 +14,7 @@ const WARTEN = 4;                 // so viele Tage läuft eine Kamera, bis es f�
 const BESUCH_PAUSE = 30 * 6e4;    // Fotos mit höchstens 30 min Abstand sind derselbe Besuch
 const LERNTAGE = 90;              // so weit zurück werden Fotos geladen (Uhrzeit, Pausen, Ansitz-Abgleich)
 const HALBWERT = 3;               // Tage, nach denen ein Besuch nur noch halb zählt (nicht Schwarzwild)
-const KEIN_WILD = ['mensch', 'fahrzeug', 'fehlauslöser'];
+const KEIN_WILD = ['mensch', 'fahrzeug', 'fehlauslöser', 'vogel'];
 // Zählt für keine Wildart: nichts erkannt oder nur grob (Reh oder Damwild, siehe wildart_erkennung.py)
 const istUnklar = w => !w || ['unbekannt', 'reh- oder damwild'].includes(w.toLowerCase());
 const REIHE = ['Schwarzwild', 'Rotwild', 'Damwild', 'Reh'];
@@ -204,7 +204,10 @@ function auswerten(fotos, jetzt, o = {}){
   if (r.arten.length) r.farbe = r.arten[0].farbe;
   return r;
 }
-if (typeof window === 'undefined') { module.exports = {auswerten, jagdtag, zuletztText, bilanz, sichtungen, wetterKurz, wetterWirkung}; return; }
+// Die Texterkennung klebt das Kürzel „AA“ (Batterieanzeige) teils direkt an den Namen.
+const ohneKuerzel = n => String(n || '').trim().replace(/\s*AA$/i, '');
+const kameraKey = n => ohneKuerzel(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+if (typeof window === 'undefined') { module.exports = {ohneKuerzel, kameraKey, auswerten, jagdtag, zuletztText, bilanz, sichtungen, wetterKurz, wetterWirkung}; return; }
 
 const RW = window.RW;
 if (!RW) return;
@@ -244,8 +247,6 @@ function wkChange(table, id, values, insert){
 
 /* ---------- Kameraname → Standort ---------- */
 // Der Bildstreifen liefert den Namen ohne Umlaute und mit Kürzel: „MULLERSACKE AA“ = Standort „Müllersacke“.
-const ohneKuerzel = n => String(n || '').trim().replace(/(^|\s+)AA$/i, '');
-const kameraKey = n => ohneKuerzel(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const fotoKey = f => f.testfoto === 'true' ? '' : kameraKey(f.kamera);
 const zugeordnet = f => { const s = f.kamera_standort_id && standort(f.kamera_standort_id); return !!s && !s.deleted; };
 const gleichesRevier = (s, f) => !s.revier || !f.revier || s.revier === f.revier;
@@ -688,7 +689,7 @@ async function fotoUrls(paths){
   }
 }
 const TIERE = ['Reh', 'Rotwild', 'Damwild', 'Schwarzwild', 'Fuchs', 'Dachs', 'Marder', 'Marderhund', 'Waschbär', 'Hase'];
-const WILDARTEN = [...TIERE, 'Reh- oder Damwild', 'Mensch', 'Fahrzeug', 'Fehlauslöser'];
+const WILDARTEN = [...TIERE, 'Reh- oder Damwild', 'Vogel', 'Mensch', 'Fahrzeug', 'Fehlauslöser'];
 async function renderFotos(){
   const alle = WK.kamera_fotos.slice().sort((a, b) => (b.aufnahme_zeit || '').localeCompare(a.aufnahme_zeit || ''));
   const sOpts = ['<option value="">Alle Standorte</option>', `<option value="-"${wkFilterStandort === '-' ? ' selected' : ''}>Nicht zugeordnet</option>`].concat(liveStandorte().map(s =>

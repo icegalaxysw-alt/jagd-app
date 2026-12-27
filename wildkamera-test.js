@@ -1,7 +1,7 @@
 /* Test der Ampel-Rechenlogik mit erfundenen Fotos: node wildkamera-test.js (läuft nicht in der App). */
 'use strict';
 const assert = require('assert');
-const {auswerten, jagdtag, zuletztText, bilanz, sichtungen, wetterKurz, wetterWirkung} = require('./wildkamera.js');
+const {auswerten, jagdtag, zuletztText, bilanz, sichtungen, wetterKurz, wetterWirkung, ohneKuerzel, kameraKey} = require('./wildkamera.js');
 const JETZT = Date.parse('2026-12-20T09:00:00Z');   // 10:00 Uhr Ortszeit
 const f = (zeit, wildart = 'Reh', extra) => ({id:zeit + wildart, aufnahme_zeit:new Date(zeit).toISOString(), wildart, ...extra});
 const vor = (tage, uhr, wildart, extra) => f(Date.parse(`2026-12-20T${uhr}:00+01:00`) - tage * 864e5, wildart, extra);
@@ -9,6 +9,11 @@ const art = (r, name) => r.arten.find(a => a.wildart === name);
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok  ' + name); };
 
+test('Batterie-Kürzel AA fällt auch ohne Leerzeichen weg', () => {
+  for (const n of ['Malbaum', 'Malbaum AA', 'MalbaumAA', 'MALBAUMAA']) assert.equal(kameraKey(n), 'MALBAUM', n);
+  assert.equal(ohneKuerzel('MalbaumAA'), 'Malbaum');
+});
+test('Vogel zählt nicht in der Ampel', () => assert.equal(auswerten([vor(1, '18:00', 'Vogel')], JETZT).arten.length, 0));
 test('keine Daten: grau', () => {
   const r = auswerten([], JETZT);
   assert.equal(r.farbe, 'grau'); assert.equal(r.arten.length, 0); assert.equal(r.erstes, null);

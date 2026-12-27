@@ -1,9 +1,10 @@
-# Stand der Jagd-App (27.12.2026, Version 59)
+# Stand der Jagd-App (27.12.2026, Version 60)
 
 ## Letzter Schritt
-V59: Drallrechner lädt lange Listen vollständig und bricht lange Quelladressen um (nur Admin).
+V60: Wildkamera ordnet Vögel als "Vogel" zu und erkennt "MalbaumAA" als "Malbaum" (nur Admin).
 
 ## Erledigt
+- V60 (27.12.): Wildkamera: Vögel als "Vogel", Batterie-Kürzel "AA" im Kameranamen entfernt (Admin)
 - V59 (27.12.): Drallrechner: Listen über 1000 Einträge vollständig, lange Quelladressen umbrechen (Admin)
 - V58 (27.12.): Drallrechner: Top 10 und gespeicherte Munition (Admin)
 - V57 (27.12.): Drallrechner: Auswahl von Waffe, Munition und Schalldämpfer (Admin)
@@ -15,9 +16,6 @@ V59: Drallrechner lädt lange Listen vollständig und bricht lange Quelladressen
 
 ## Als Nächstes
 Reihenfolge noch nicht festgelegt.
-- Fehler Wildkamera: Wird ein Vogel erkannt, als "Vogel" zuordnen, egal welche Art.
-- Fehler Wildkamera: Kameraname "MalbaumAA" gibt es nicht, richtig ist "Malbaum". Das "AA" der
-  Batterieanzeige im Bild wurde mitgelesen.
 - Meine Ausrüstung: Waffen, Optik, Schalldämpfer, Wärmebild, Munition, Sets und Einschießdaten (nur Admin).
   Entwurf fertig, Bau noch nicht freigegeben.
 - Munition: fehlende Sorten ergänzen, RWS zuerst.

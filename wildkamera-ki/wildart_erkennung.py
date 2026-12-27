@@ -37,6 +37,7 @@ ARTEN = [
     ("leporidae", "Hase"),
     ("homo;sapiens", "Mensch"),
     ("vehicle", "Fahrzeug"),
+    (";aves;", "Vogel"),  # jeder Vogel, egal welche Art
 ]
 
 
@@ -104,16 +105,19 @@ def wildart_aus_erkennung(erkennung):
 
 
 def wildart_aus_foto(erkennungen):
-    """Sicherster Fund mit klarer Wildart gewinnt, sonst der grobe Treffer, sonst "unbekannt".
+    """Sicherster Fund mit klarer Wildart gewinnt, sonst der grobe Treffer, sonst "Vogel", sonst "unbekannt".
     Ohne brauchbaren Fund: Fehlausloeser (Wind, Aeste, ...)."""
     funde = sorted(erkennungen or [], key=lambda e: e.get("conf", 0), reverse=True)
     arten = [a for a in map(wildart_aus_erkennung, funde) if a]
     if not arten:
         return "Fehlauslöser"
     for art in arten:
-        if art not in (REH_ODER_DAM, "unbekannt"):
+        if art not in (REH_ODER_DAM, "Vogel", "unbekannt"):
             return art
-    return REH_ODER_DAM if REH_ODER_DAM in arten else "unbekannt"
+    for art in (REH_ODER_DAM, "Vogel"):
+        if art in arten:
+            return art
+    return "unbekannt"
 
 
 def main():
