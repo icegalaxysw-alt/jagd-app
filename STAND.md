@@ -1,14 +1,20 @@
-# Stand der Jagd-App (27.12.2026, Version 1.72)
+# Stand der Jagd-App (27.12.2026, Version 1.75)
 
 ## Letzter Schritt
-1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), eigene Beobachtungen je Sitz (30°, nur auf dem
-Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobiert. Die Versionen 1.68 bis 1.71 (Einschießen)
-sind hier noch nicht beschrieben.
+1.75 (27.12.): Hundeausbildung, Menü „Mehr“ in Gruppen, versteckte Menüeinträge wirklich versteckt.
 
-Davor: 1.67 (27.12.): Meine Ausrüstung: Einschießdaten je Set (nur Admin). Live, Handytest bestanden.
+Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), eigene Beobachtungen je Sitz (30°, nur auf
+dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobiert.
 
 ## Erledigt
+- 1.75 (27.12.): Hundeausbildung, Menü „Mehr“ in Gruppen, versteckte Menüeinträge wirklich versteckt
+- 1.74 (27.12.): private Ansitzplanung (nur freigeschaltetes Konto)
+- 1.73 (27.12.): Wort „unsicher“ am Witterungskegel entfernt
 - 1.72 (27.12.): Witterungskegel, Waldhinweis, Beobachtungen, Windpfeile
+- 1.71 (27.12.): Einschießen: eigene Symbole (Admin)
+- 1.70 (27.12.): Einschießen: neue Beschriftungen, Startseite und Klickwerte neu geordnet (Admin)
+- 1.69 (27.12.): Admin-Einträge aus den Updates entfernt
+- 1.68 (27.12.): Einschießen: Klick-Rechner, Scheibe, Flugbahn, Trefferfoto (Admin)
 - 1.67 (27.12.): Einschießdaten je Set, mehrere Einträge, neuester oben, auch offline (Admin)
 - 1.66 (27.12.): Munition per Auswahlliste (oder „nicht in der Liste“), Sets, „Im Drallrechner öffnen“ (Admin)
 - 1.65 (27.12.): Auswahllisten, Drilling, 119 Zielfernrohre von Zeiss, Leica, Meopta, DDoptics aus Herstellerquellen (Admin)
@@ -46,6 +52,9 @@ Reihenfolge noch nicht festgelegt.
 - Wildkamera mit Wildart-Erkennung (Admin)
 - Jagdplanung nach Monat
 - Meine Waffen: Ausrüstung und Drallrechner (Admin)
+- Einschießen: Klick-Rechner, Scheibe, Flugbahn, Trefferfoto (Admin)
+- Hundeausbildung
+- Private Ansitzplanung (nur freigeschaltetes Konto)
 
 ## Ideen / später
 
