@@ -1,21 +1,23 @@
-# Stand der Jagd-App (27.12.2026, Version 58)
+# Stand der Jagd-App (27.12.2026, Version 59)
 
 ## Letzter Schritt
-V58: Drallrechner mit Top 10 Munition und gespeicherter Munition (nur Admin).
+V59: Drallrechner lädt lange Listen vollständig und bricht lange Quelladressen um (nur Admin).
 
 ## Erledigt
+- V59 (27.12.): Drallrechner: Listen über 1000 Einträge vollständig, lange Quelladressen umbrechen (Admin)
 - V58 (27.12.): Drallrechner: Top 10 und gespeicherte Munition (Admin)
 - V57 (27.12.): Drallrechner: Auswahl von Waffe, Munition und Schalldämpfer (Admin)
 - V56 (26.12.): Jagdplanung: lohnende Wildarten je Monat mit Jagdzeiten und Ansitzzeit
 - V53 bis V55 (26.12.): Wildkamera: Ampel, Aussichten je Wildart, Ansitz-Rückmeldung, Wetter, Filter Reh- oder Damwild
 
 ## In Arbeit
-- Drallrechner: Listen über 1000 Einträge vollständig laden, lange Quelladressen umbrechen.
-  Liegt nur lokal und muss auf V58 aufgesetzt werden.
 - Munitionsdaten: 5 falsche oder unpassende Einträge löschen, danach Rechtetest.
 
 ## Als Nächstes
 Reihenfolge noch nicht festgelegt.
+- Fehler Wildkamera: Wird ein Vogel erkannt, als "Vogel" zuordnen, egal welche Art.
+- Fehler Wildkamera: Kameraname "MalbaumAA" gibt es nicht, richtig ist "Malbaum". Das "AA" der
+  Batterieanzeige im Bild wurde mitgelesen.
 - Meine Ausrüstung: Waffen, Optik, Schalldämpfer, Wärmebild, Munition, Sets und Einschießdaten (nur Admin).
   Entwurf fertig, Bau noch nicht freigegeben.
 - Munition: fehlende Sorten ergänzen, RWS zuerst.
