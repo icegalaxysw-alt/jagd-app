@@ -1,9 +1,10 @@
-# Stand der Jagd-App (27.12.2026, Version 60)
+# Stand der Jagd-App (27.12.2026, Version 61)
 
 ## Letzter Schritt
-V60: Wildkamera ordnet Vögel als "Vogel" zu und erkennt "MalbaumAA" als "Malbaum" (nur Admin).
+V61: Wildkamera erkennt auch "MALBAUM AA 5" als "Malbaum" (nur Admin).
 
 ## Erledigt
+- V61 (27.12.): Wildkamera: Zeichen hinter dem Kürzel "AA" im Kameranamen ebenfalls entfernt (Admin)
 - V60 (27.12.): Wildkamera: Vögel als "Vogel", Batterie-Kürzel "AA" im Kameranamen entfernt (Admin)
 - V59 (27.12.): Drallrechner: Listen über 1000 Einträge vollständig, lange Quelladressen umbrechen (Admin)
 - V58 (27.12.): Drallrechner: Top 10 und gespeicherte Munition (Admin)

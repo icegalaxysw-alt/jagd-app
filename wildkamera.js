@@ -205,7 +205,7 @@ function auswerten(fotos, jetzt, o = {}){
   return r;
 }
 // Die Texterkennung klebt das Kürzel „AA“ (Batterieanzeige) teils direkt an den Namen.
-const ohneKuerzel = n => String(n || '').trim().replace(/\s*AA$/i, '');
+const ohneKuerzel = n => String(n || '').trim().replace(/\s*AA[\s\d.\-]*$/i, '');
 const kameraKey = n => ohneKuerzel(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 if (typeof window === 'undefined') { module.exports = {ohneKuerzel, kameraKey, auswerten, jagdtag, zuletztText, bilanz, sichtungen, wetterKurz, wetterWirkung}; return; }
 

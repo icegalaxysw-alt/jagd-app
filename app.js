@@ -44,7 +44,7 @@ updatesPunkt();
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js und ?v= bei den eigenen Dateien). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 60;
+const APP_VERSION = 61;
 $('#ver').textContent = 'Version ' + APP_VERSION;
 // Das Handy bitten, die gespeicherten Daten (Strecke mit Fotos) nicht von sich aus zu löschen
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

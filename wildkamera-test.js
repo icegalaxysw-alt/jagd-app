@@ -10,8 +10,9 @@ let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok  ' + name); };
 
 test('Batterie-Kürzel AA fällt auch ohne Leerzeichen weg', () => {
-  for (const n of ['Malbaum', 'Malbaum AA', 'MalbaumAA', 'MALBAUMAA']) assert.equal(kameraKey(n), 'MALBAUM', n);
+  for (const n of ['Malbaum', 'Malbaum AA', 'MalbaumAA', 'MALBAUMAA', 'MALBAUM AA 5']) assert.equal(kameraKey(n), 'MALBAUM', n);
   assert.equal(ohneKuerzel('MalbaumAA'), 'Malbaum');
+  assert.equal(ohneKuerzel('Kirrung 2'), 'Kirrung 2');
 });
 test('Vogel zählt nicht in der Ampel', () => assert.equal(auswerten([vor(1, '18:00', 'Vogel')], JETZT).arten.length, 0));
 test('keine Daten: grau', () => {
