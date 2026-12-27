@@ -85,6 +85,7 @@ function topMuni(muni, {kal, drall, lauf, temp, frei = false, alle = false, nach
 }
 /* ---------- Meine Ausrüstung: Arten und Felder ---------- */
 const ARTEN = {
+  set:['Set', [['lauf', 'Waffe und Lauf'], ['muni', 'Munition'], ['optik', 'Zieloptik'], ['sd', 'Schalldämpfer'], ['nacht', 'Wärmebild / Nachtsicht'], ['sonstiges', 'Sonstiges']]],
   waffe:['Waffe', []],
   drilling:['Drilling', []],
   optik:['Zieloptik', [['vergroesserung', 'Vergrößerung'], ['absehen', 'Absehen'], ['klick', 'Klickwert (cm auf 100 m)']]],
@@ -110,14 +111,45 @@ function auswahl(daten, art, her){
     modelle:q.filter(x => x.hersteller === her).sort((a, b) => sort(a.modell, b.modell)).map(x => [x.modell, x.aktuell === false ? x.modell + ' (früher)' : x.modell])};
 }
 const laufKaliber = (daten, art, modellId) => art === 'drilling' ? [...SCHROT, ...Object.keys(KALIBER)] : kaliberFuer(daten, modellId);
-const teilFehler = t => !text(t.name) ? 'Name fehlt' : text(t.name).length > 100 ? 'Name ist zu lang (höchstens 100 Zeichen)' : '';
+const teilFehler = t => !text(t.name) ? 'Name fehlt' : text(t.name).length > 100 ? 'Name ist zu lang (höchstens 100 Zeichen)'
+  : t.art === 'set' && !t.lauf ? 'Bitte Waffe und Lauf wählen' : '';
+/* ---------- Sets ---------- */
+const lebt = (teile, id) => teile[id] && !teile[id].geloescht ? teile[id] : null;
+const laufText = l => [l.kaliber, l.drall && 'Drall 1:' + l.drall, l.lauf && l.lauf + ' mm'].filter(Boolean).join(', ');
+// alle Läufe mit Kaliber aus den eigenen Waffen; Wert "Teil-ID:Laufnummer"
+const laeufeVon = teile => Object.values(teile).filter(t => !t.geloescht && (t.art === 'waffe' || t.art === 'drilling'))
+  .flatMap(t => ((t.daten || {}).laeufe || []).map((l, i) => l.kaliber ? {wert:t.id + ':' + i, waffe:t, lauf:l, text:`${t.name} – ${t.art === 'drilling' ? `Lauf ${i + 1}: ` : ''}${l.kaliber}`} : null).filter(Boolean));
+const passendeMuni = (teile, kal) => Object.values(teile).filter(t => !t.geloescht && t.art === 'muni' && (t.daten || {}).kaliber === kal);
+const setsMit = (teile, id) => Object.values(teile).filter(t => !t.geloescht && t.art === 'set' && Object.entries(t.daten || {}).some(([k, v]) => k === 'lauf' ? v.split(':')[0] === id : v === id));
+// Felder des Drallrechners für ein Set; null, wenn der Lauf fehlt oder kein Kugelkaliber hat
+function setRechner(teile, set, daten){
+  const s = set.daten || {}, gewaehlt = laeufeVon(teile).find(x => x.wert === s.lauf);
+  if (!gewaehlt || !KALIBER[gewaehlt.lauf.kaliber]) return null;
+  const {waffe, lauf} = gewaehlt, d = daten || {modelle:[], muni:[], sd:[]};
+  const m = (waffe.art === 'waffe' && d.modelle.find(x => x.hersteller === waffe.hersteller && x.modell === waffe.modell)) || null;
+  const r = {her:m ? m.hersteller : '', modell:m ? m.id : '', kal:lauf.kaliber, drall:lauf.drall || '', lauf:lauf.lauf || '',
+    mher:'', muni:'', gewicht:'', v0:'', messlauf:'', bauart:'blei', laenge:'', ohne:'', sd:false, sdher:'', sdmodell:''};
+  const mu = lebt(teile, s.muni);
+  if (mu) {
+    const w = mu.daten || {}, k = d.muni.find(x => x.hersteller === mu.hersteller && x.sorte === mu.modell && x.kaliber === lauf.kaliber);
+    if (k) Object.assign(r, muniWerte(k), {mher:k.hersteller, muni:k.id});
+    for (const f of ['gewicht', 'v0', 'laenge']) if (w[f]) r[f] = w[f];
+    if (w.v0_selbst) Object.assign(r, {v0:w.v0_selbst, messlauf:''});   // selbst gemessen gilt für diesen Lauf
+  }
+  const sd = lebt(teile, s.sd);
+  if (sd) {
+    const k = d.sd.find(x => x.hersteller === sd.hersteller && x.modell === sd.modell);
+    Object.assign(r, {sd:true, sdher:k ? k.hersteller : '', sdmodell:k ? k.id : ''});
+  }
+  return r;
+}
 // Server gewinnt, außer bei Einträgen, die noch nicht hochgeladen sind
 function mischen(lokal, server, offen){
   const neu = Object.fromEntries(server.map(t => [t.id, t]));
   for (const id of Object.keys(offen)) if (lokal[id]) neu[id] = lokal[id];
   return neu;
 }
-if (typeof window === 'undefined') { module.exports = {auswahl, laufKaliber, SCHROT, ARTEN, mischen, teilFehler, datenAus, stabilitaet, noetigerDrall, schaetzeLaenge, v0Lauf, stufe, drallMm, zahl, KALIBER, zollText, kaliberFuer, drallFuer, muniWerte, keineJagd, muniSg, topMuni}; return; }
+if (typeof window === 'undefined') { module.exports = {laeufeVon, passendeMuni, setsMit, setRechner, auswahl, laufKaliber, SCHROT, ARTEN, mischen, teilFehler, datenAus, stabilitaet, noetigerDrall, schaetzeLaenge, v0Lauf, stufe, drallMm, zahl, KALIBER, zollText, kaliberFuer, drallFuer, muniWerte, keineJagd, muniSg, topMuni}; return; }
 
 const RW = window.RW;
 if (!RW) return;
@@ -142,7 +174,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
     background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:10px;font:16px var(--uf)}
   #waffen label.wf-h{display:flex;gap:10px;align-items:center;min-height:44px;font-size:16px;color:var(--fg)}
   #waffen .wf-h input{width:22px;height:22px;margin:0;accent-color:var(--accent)}
-  #waffen [hidden]{display:none}
+  #waffen [hidden]{display:none!important}
   #waffen input[type=range]{width:100%;accent-color:var(--accent);min-height:32px;margin:0}
   #waffen h3{margin:18px 0 8px;font:700 17px/1.2 var(--tf);color:var(--accent)}
   #waffen p{margin:6px 0;line-height:1.4;font-size:14.5px;overflow-wrap:anywhere}
@@ -396,7 +428,8 @@ let teileLauf = false, teileNochmal = false, teileFehler = false;
 const teileListe = () => Object.values(W.teile).filter(t => !t.geloescht).sort((a, b) => a.name.localeCompare(b.name, 'de', {numeric:true}));
 const kurzInfo = t => {
   const d = t.daten || {};
-  const lauf = l => [l.kaliber, l.drall && 'Drall 1:' + l.drall, l.lauf && l.lauf + ' mm'].filter(Boolean).join(', ');
+  const lauf = laufText;
+  if (t.art === 'set') return [(laeufeVon(W.teile).find(x => x.wert === d.lauf) || {text:'Waffe fehlt'}).text, (lebt(W.teile, d.muni) || {}).name].filter(Boolean).join(' · ');
   return [[t.hersteller, t.modell].filter(Boolean).join(' '), ...(d.laeufe ? d.laeufe.map(lauf) : [d.kaliber || d.vergroesserung || d.bauart || d.kaliber_bis])].filter(Boolean).join(' · ');
 };
 function teileStatus(){
@@ -422,16 +455,28 @@ const optHtml = (wert, liste) => { const paare = new Map(liste.map(v => Array.is
   return '<option value="">nicht angegeben</option>' + [...paare].map(([v, t]) => `<option value="${esc(v)}"${v === wert ? ' selected' : ''}>${esc(t)}</option>`).join(''); };
 const wahlFeld = (n, l, wert, liste) => `<label>${l}<select data-e="${n}">${optHtml(wert, liste)}</select></label>`;
 const laufBlock = (l, kaliber, nr) => `<div class="wf-lauf">${nr ? `<p class="wf-m">Lauf ${nr}</p>` : ''}<div class="wf-g">${wahlFeld('kaliber', 'Kaliber', l.kaliber, kaliber)}${eingabe('drall', 'Drall 1: … (Zoll)', l.drall, 'inputmode="decimal"')}${eingabe('lauf', 'Lauflänge (mm)', l.lauf, 'inputmode="numeric"')}${nr ? '' : '<button type="button" class="wf-b" data-laufweg>Lauf entfernen</button>'}</div></div>`;
+// Auswahlfelder eines Sets; gelöschte Teile fallen aus der Liste
+const setFelder = d => {
+  const lauf = laeufeVon(W.teile), gew = lauf.find(x => x.wert === d.lauf);
+  const teile = art => (art === 'muni' ? passendeMuni(W.teile, gew && gew.lauf.kaliber) : teileListe().filter(t => t.art === art)).map(t => [t.id, t.name]);
+  return ARTEN.set[1].map(([n, l]) => {
+    const liste = n === 'lauf' ? lauf.map(x => [x.wert, x.text]) : teile(n);
+    return `<div class="b">${wahlFeld(n, l, liste.some(x => x[0] === d[n]) ? d[n] : '', liste)}</div>`;
+  }).join('') + (lauf.length ? '' : '<p class="wf-m b">Lege zuerst unter „Waffe“ eine Waffe mit Kaliber an.</p>');
+};
+// Munition: Auswahlliste, das Textfeld erscheint nur bei "nicht in der Liste"
+const muniFeld = (n, l, wert) => `<label>${l}<select data-w="${n}" hidden></select>${eingabe(n, '', wert, `maxlength="100" aria-label="${l}"`)}</label>`;
 const modellVon = (her, mod) => W.daten && W.daten.modelle.find(x => x.hersteller === her && x.modell === mod);
 function formZeigen(t){
   form = {id:t.id || crypto.randomUUID(), art:t.art, neu:!t.id};
   const d = t.daten || {}, a = ARTEN[t.art];
-  const felder = a[1].map(([n, l]) => n === 'bauart' ? wahlFeld(n, l, d[n], ['Vorsatzgerät', 'Handgerät', 'Zielgerät'])
+  const set = t.art === 'set';
+  const felder = set ? setFelder(d) : a[1].map(([n, l]) => n === 'bauart' ? wahlFeld(n, l, d[n], ['Vorsatzgerät', 'Handgerät', 'Zielgerät'])
     : n === 'kaliber' ? wahlFeld(n, l, d[n], Object.keys(KALIBER))
     : eingabe(n, l, d[n], ['klick', 'gewicht', 'v0', 'v0_selbst', 'laenge'].includes(n) ? 'inputmode="decimal"' : '')).join('');
   const liste = LISTEN[t.art] && auswahl(W.daten, t.art, t.hersteller);
-  const wer = liste ? wahlFeld('hersteller', 'Hersteller', t.hersteller, liste.hersteller) + wahlFeld('modell', 'Modell', t.modell, liste.modelle)
-    : eingabe('hersteller', 'Hersteller', t.hersteller, 'maxlength="100" list="wfLH"') + eingabe('modell', t.art === 'muni' ? 'Sorte' : 'Modell', t.modell, 'maxlength="100" list="wfLM"');
+  const wer = set ? '' : t.art === 'muni' ? muniFeld('hersteller', 'Hersteller', t.hersteller) + muniFeld('modell', 'Sorte', t.modell) : liste ? wahlFeld('hersteller', 'Hersteller', t.hersteller, liste.hersteller) + wahlFeld('modell', 'Modell', t.modell, liste.modelle)
+    : eingabe('hersteller', 'Hersteller', t.hersteller, 'maxlength="100" list="wfLH"') + eingabe('modell', 'Modell', t.modell, 'maxlength="100" list="wfLM"');
   const m = modellVon(t.hersteller, t.modell), kaliber = laufKaliber(W.daten, t.art, m && m.id);
   const laeufe = t.art === 'drilling' ? [0, 1, 2].map(i => laufBlock((d.laeufe || [])[i] || {}, kaliber, i + 1)).join('')
     : t.art === 'waffe' ? `<div id="wfLaeufe">${(d.laeufe || [{}]).map(l => laufBlock(l, kaliber)).join('')}</div><button type="button" class="wf-b" data-laufneu>Weiteren Lauf hinzufügen</button>
@@ -443,7 +488,8 @@ function formZeigen(t){
     ${laeufe}
     <div class="wf-g"><div class="b">${eingabe('notiz', 'Notiz', t.notiz, 'maxlength="500"')}</div></div>
     <p id="wfFehler" role="alert"></p>
-    <div class="wf-akt"><button type="button" class="wf-b" data-ok>Speichern</button><button type="button" class="wf-b" data-ab>Abbrechen</button>${form.neu ? '' : '<button type="button" class="wf-b" data-weg>Löschen</button>'}</div>`;
+    <div class="wf-akt"><button type="button" class="wf-b" data-ok>Speichern</button><button type="button" class="wf-b" data-ab>Abbrechen</button>${form.neu ? '' : '<button type="button" class="wf-b" data-weg>Löschen</button>'}</div>
+    ${set ? '<div class="wf-akt"><button type="button" class="wf-b" data-rechner>Im Drallrechner öffnen</button></div>' : ''}`;
   vorschlaege();
   box.querySelector('.sh').scrollTop = 0;
 }
@@ -452,7 +498,8 @@ const fw = (n, wurzel = $('#wfTeile')) => wurzel.querySelector(`[data-e="${n}"]`
 function vorschlaege(geaendert){
   const d = W.daten; if (!d || !form) return;
   const art = form.art, wahl = geaendert === 'hersteller' || geaendert === 'modell';
-  const her = text(fw('hersteller').value);
+  if (art === 'set') return;
+  const her = fw('hersteller') ? text(fw('hersteller').value) : '';
   if (geaendert === 'hersteller' && LISTEN[art]) fw('modell').value = '';
   const mod = text(fw('modell').value), kal = fw('kaliber') && fw('kaliber').value;
   const setze = (e, wert) => { if (e && (!e.value || e.dataset.auto)) { e.value = wert || ''; e.dataset.auto = wert ? '1' : ''; } };
@@ -477,11 +524,20 @@ function vorschlaege(geaendert){
   }
   if (art !== 'muni') return;
   const quelle = d.muni.filter(m => !kal || m.kaliber === kal);
-  const fuellListe = (id, werte) => { $(id).innerHTML = [...new Set(werte)].sort((a, b) => a.localeCompare(b, 'de', {numeric:true})).map(v => `<option value="${esc(v)}"></option>`).join(''); };
-  fuellListe('#wfLH', quelle.map(x => x.hersteller));
-  fuellListe('#wfLM', quelle.filter(x => !her || x.hersteller === her).map(x => x.sorte));
+  const listeWahl = (n, werte) => {
+    const s = $(`#wfTeile [data-w="${n}"]`), feld = fw(n), liste = [...new Set(werte)].sort((a, b) => a.localeCompare(b, 'de', {numeric:true}));
+    const frei = !!s.dataset.frei || (!geaendert && !!feld.value && !liste.includes(feld.value));
+    if (!frei && !liste.includes(feld.value)) feld.value = '';
+    s.innerHTML = optHtml('', liste) + '<option value="__frei">nicht in der Liste</option>';
+    s.value = frei ? '__frei' : feld.value;
+    if (frei) s.dataset.frei = '1';
+    s.hidden = false; feld.hidden = !frei;
+  };
+  listeWahl('hersteller', quelle.map(x => x.hersteller));
+  if ($('#wfTeile [data-w="hersteller"]').dataset.frei) $('#wfTeile [data-w="modell"]').dataset.frei = '1';
+  listeWahl('modell', quelle.filter(x => x.hersteller === text(fw('hersteller').value)).map(x => x.sorte));
   if (!['hersteller', 'modell', 'kaliber'].includes(geaendert)) return;
-  const treffer = quelle.find(x => x.hersteller === her && x.sorte === mod), w = treffer ? muniWerte(treffer) : {};
+  const treffer = quelle.find(x => x.hersteller === text(fw('hersteller').value) && x.sorte === text(fw('modell').value)), w = treffer ? muniWerte(treffer) : {};
   if (treffer) setze(fw('kaliber'), treffer.kaliber);
   ['gewicht', 'v0', 'laenge'].forEach(n => setze(fw(n), w[n]));
 }
@@ -490,10 +546,14 @@ function merken(zeile){
   W.teile[zeile.id] = zeile; W.teileOffen[zeile.id] = true;
   save(); form = null; teileZeigen(); teileSync();
 }
-function speichern(){
-  const w = {};
+function formWerte(){
+  const w = {art:form.art};
   $('#wfTeile').querySelectorAll('[data-e]').forEach(e => { if (!e.closest('.wf-lauf')) w[e.dataset.e] = e.value; });
   w.laeufe = [...$('#wfTeile').querySelectorAll('.wf-lauf')].map(z => Object.fromEntries(['kaliber', 'drall', 'lauf'].map(n => [n, fw(n, z).value])));
+  return w;
+}
+function speichern(){
+  const w = formWerte();
   const f = teilFehler(w);
   if (f) { $('#wfFehler').textContent = f; fw('name').focus(); return; }
   merken({id:form.id, art:form.art, name:text(w.name), hersteller:text(w.hersteller) || null, modell:text(w.modell) || null, notiz:text(w.notiz) || null, daten:datenAus(form.art, w), geloescht:false});
@@ -529,8 +589,31 @@ function reiter(name){
   box.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
   $('#wfTeile').hidden = name !== 'teile'; $('#wfRechner').hidden = name !== 'rechner'; $('#wfKurz').hidden = name !== 'rechner';
 }
+function imRechner(){
+  const r = setRechner(W.teile, {daten:datenAus('set', formWerte())}, W.daten);
+  if (!r) { $('#wfFehler').textContent = 'Bitte Waffe und Lauf mit Kugelkaliber wählen.'; return; }
+  Object.assign(W.r, r); form = null; teileZeigen(); fuellen(); rechnen(); reiter('rechner'); box.querySelector('.sh').scrollTop = 0;
+  if (!r.drall) toast('Drall fehlt, bitte eintragen.');
+}
 $('#wfTeile').addEventListener('input', e => {
+  const w = e.target.dataset.w;
+  if (w) {
+    const feld = fw(w), frei = e.target.value === '__frei';
+    e.target.dataset.frei = frei ? '1' : '';
+    feld.value = frei ? '' : e.target.value; feld.hidden = !frei;
+    if (w === 'hersteller') { fw('modell').value = ''; $('#wfTeile [data-w="modell"]').dataset.frei = ''; }
+    vorschlaege(w);
+    if (frei) feld.focus();
+    return;
+  }
   const n = e.target.dataset.e; if (!n) return;
+  if (form.art === 'set') {                       // Lauf gewechselt: nur passende Munition anbieten
+    if (n === 'lauf') {
+      const g = laeufeVon(W.teile).find(x => x.wert === e.target.value), m = fw('muni');
+      m.innerHTML = optHtml('', passendeMuni(W.teile, g && g.lauf.kaliber).map(t => [t.id, t.name]));
+    }
+    return;
+  }
   delete e.target.dataset.auto;                  // selbst eingetragene Werte werden nicht überschrieben
   if (['hersteller', 'modell', 'kaliber'].includes(n)) vorschlaege(n);
 });
@@ -542,10 +625,12 @@ box.addEventListener('click', e => {
   else if (k('[data-laufneu]')) $('#wfLaeufe').insertAdjacentHTML('beforeend', laufBlock({}, laufKaliber(W.daten, 'waffe', (modellVon(text(fw('hersteller').value), text(fw('modell').value)) || {}).id)));
   else if (k('[data-laufweg]')) k('.wf-lauf').remove();
   else if (k('[data-ok]')) speichern();
+  else if (k('[data-rechner]')) imRechner();
   else if (k('[data-ab]')) { form = null; teileZeigen(); }
   else if (k('[data-weg]')) {
     const t = W.teile[form.id];
-    if (t && confirm(`„${t.name}“ löschen?`)) { merken({...t, geloescht:true}); toast('Gelöscht.'); }
+    const in_ = t ? setsMit(W.teile, t.id).map(x => x.name) : [];
+    if (t && confirm(`„${t.name}“ löschen?${in_.length ? `\n\nSteckt in diesen Sets: ${in_.join(', ')}` : ''}`)) { merken({...t, geloescht:true}); toast('Gelöscht.'); }
   }
 });
 RW.waffenOffen = () => Object.keys(W.teileOffen).length + Object.keys(W.favOffen).length;

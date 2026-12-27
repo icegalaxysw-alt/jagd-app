@@ -99,3 +99,22 @@ console.log(`${n} Tests bestanden.`);
   assert.deepStrictEqual(datenAus('drilling', {laeufe:[{}, {}, {}]}), {});
   console.log('OK: Auswahllisten und Drilling');
 }
+/* Sets */
+{
+  const assert = require('assert'), {laeufeVon, passendeMuni, setsMit, setRechner, teilFehler, datenAus} = require('./waffen.js');
+  const teile = {w:{id:'w', art:'waffe', name:'R8', hersteller:'Blaser', modell:'R8', daten:{laeufe:[{kaliber:'.308 Win', drall:'11', lauf:'520'}]}},
+    d:{id:'d', art:'drilling', name:'Drill', daten:{laeufe:[{kaliber:'Schrot 12'}, {}, {kaliber:'7x65R'}]}},
+    m:{id:'m', art:'muni', name:'Evo', hersteller:'RWS', modell:'Evo', daten:{kaliber:'.308 Win', gewicht:'11,9', v0:'800', v0_selbst:'780'}},
+    s:{id:'s', art:'set', name:'Ansitz', daten:{lauf:'w:0', muni:'m'}}, weg:{id:'weg', art:'waffe', name:'x', geloescht:true, daten:{laeufe:[{kaliber:'.308 Win'}]}}};
+  const daten = {modelle:[{id:'r8', hersteller:'Blaser', modell:'R8'}], muni:[], sd:[]};
+  assert.deepStrictEqual(laeufeVon(teile).map(x => x.text), ['R8 – .308 Win', 'Drill – Lauf 1: Schrot 12', 'Drill – Lauf 3: 7x65R']);
+  assert.deepStrictEqual(passendeMuni(teile, '.308 Win').map(t => t.id), ['m']);
+  assert.deepStrictEqual(passendeMuni(teile, '7x65R'), []);
+  assert.deepStrictEqual(setsMit(teile, 'w').map(t => t.name), ['Ansitz']);
+  const r = setRechner(teile, teile.s, daten);
+  assert.deepStrictEqual([r.modell, r.kal, r.drall, r.lauf, r.gewicht, r.v0, r.messlauf, r.sd], ['r8', '.308 Win', '11', '520', '11,9', '780', '', false]);
+  assert.strictEqual(setRechner(teile, {daten:{lauf:'d:0'}}, daten), null);   // Schrotlauf
+  assert.strictEqual(teilFehler({art:'set', name:'A'}), 'Bitte Waffe und Lauf wählen');
+  assert.deepStrictEqual(datenAus('set', {lauf:'w:0', muni:'', name:'A'}), {lauf:'w:0'});
+  console.log('OK: Sets');
+}
