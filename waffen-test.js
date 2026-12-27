@@ -84,3 +84,18 @@ test('Gespeichert werden nur die Felder der Art, leere fallen weg', () => {
   assert.deepEqual(datenAus('sonstiges', {akku:'x'}), {});
 });
 console.log(`${n} Tests bestanden.`);
+/* Auswahllisten, Drilling, Zielfernrohre */
+{
+  const assert = require('assert'), {auswahl, laufKaliber, datenAus, ARTEN, KALIBER} = require('./waffen.js');
+  const d = {modelle:[{id:'b', hersteller:'Blaser', modell:'R8'}], laeufe:[{modell_id:'b', kaliber:'.308 Win'}], sd:[{hersteller:'Stalon', modell:'XS108'}],
+    optik:[{hersteller:'Zeiss', modell:'V8 1.1-8x24', aktuell:true}, {hersteller:'Zeiss', modell:'Terra 3X 3-9x42', aktuell:false}]};
+  assert.deepStrictEqual(auswahl(d, 'sd', 'Stalon'), {hersteller:['Stalon'], modelle:[['XS108', 'XS108']]});
+  assert.deepStrictEqual(auswahl(d, 'optik', 'Zeiss').modelle, [['Terra 3X 3-9x42', 'Terra 3X 3-9x42 (früher)'], ['V8 1.1-8x24', 'V8 1.1-8x24']]);
+  assert.deepStrictEqual(auswahl(null, 'waffe', ''), {hersteller:[], modelle:[]});
+  assert.deepStrictEqual(laufKaliber(d, 'waffe', 'b'), ['.308 Win']);
+  assert.strictEqual(laufKaliber(d, 'drilling').length, 3 + Object.keys(KALIBER).length);
+  assert.strictEqual(ARTEN.drilling[0], 'Drilling');
+  assert.deepStrictEqual(datenAus('drilling', {laeufe:[{kaliber:'Schrot 12'}, {}, {kaliber:'7x65R'}]}), {laeufe:[{kaliber:'Schrot 12'}, {}, {kaliber:'7x65R'}]});
+  assert.deepStrictEqual(datenAus('drilling', {laeufe:[{}, {}, {}]}), {});
+  console.log('OK: Auswahllisten und Drilling');
+}

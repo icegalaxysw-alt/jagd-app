@@ -86,6 +86,7 @@ function topMuni(muni, {kal, drall, lauf, temp, frei = false, alle = false, nach
 /* ---------- Meine Ausrüstung: Arten und Felder ---------- */
 const ARTEN = {
   waffe:['Waffe', []],
+  drilling:['Drilling', []],
   optik:['Zieloptik', [['vergroesserung', 'Vergrößerung'], ['absehen', 'Absehen'], ['klick', 'Klickwert (cm auf 100 m)']]],
   sd:['Schalldämpfer', [['kaliber_bis', 'Kaliber bis']]],
   nacht:['Wärmebild / Nachtsicht', [['bauart', 'Bauart'], ['akku', 'Akku-Typ']]],
@@ -96,10 +97,19 @@ const text = v => String(v ?? '').trim();
 // Nur die Felder der Art speichern, leere weglassen
 function datenAus(art, w){
   const nur = (o, felder) => Object.fromEntries(felder.filter(f => text(o[f])).map(f => [f, text(o[f])]));
-  if (art !== 'waffe') return nur(w, ARTEN[art][1].map(f => f[0]));
-  const laeufe = (w.laeufe || []).map(l => nur(l, ['kaliber', 'drall', 'lauf'])).filter(l => Object.keys(l).length);
-  return laeufe.length ? {laeufe} : {};
+  if (art !== 'waffe' && art !== 'drilling') return nur(w, ARTEN[art][1].map(f => f[0]));
+  const alle = (w.laeufe || []).map(l => nur(l, ['kaliber', 'drall', 'lauf'])), voll = alle.filter(l => Object.keys(l).length);
+  return voll.length ? {laeufe:art === 'drilling' ? alle : voll} : {};   // beim Drilling bleibt jeder Lauf an seinem Platz
 }
+/* Auswahllisten: bei Waffe, Schalldämpfer und Zieloptik nur die hinterlegten Einträge */
+const LISTEN = {waffe:'modelle', sd:'sd', optik:'optik'};
+const SCHROT = ['Schrot 12', 'Schrot 16', 'Schrot 20'];
+function auswahl(daten, art, her){
+  const q = (daten && daten[LISTEN[art]]) || [], sort = (a, b) => a.localeCompare(b, 'de', {numeric:true});
+  return {hersteller:[...new Set(q.map(x => x.hersteller))].sort(sort),
+    modelle:q.filter(x => x.hersteller === her).sort((a, b) => sort(a.modell, b.modell)).map(x => [x.modell, x.aktuell === false ? x.modell + ' (früher)' : x.modell])};
+}
+const laufKaliber = (daten, art, modellId) => art === 'drilling' ? [...SCHROT, ...Object.keys(KALIBER)] : kaliberFuer(daten, modellId);
 const teilFehler = t => !text(t.name) ? 'Name fehlt' : text(t.name).length > 100 ? 'Name ist zu lang (höchstens 100 Zeichen)' : '';
 // Server gewinnt, außer bei Einträgen, die noch nicht hochgeladen sind
 function mischen(lokal, server, offen){
@@ -107,7 +117,7 @@ function mischen(lokal, server, offen){
   for (const id of Object.keys(offen)) if (lokal[id]) neu[id] = lokal[id];
   return neu;
 }
-if (typeof window === 'undefined') { module.exports = {mischen, teilFehler, datenAus, stabilitaet, noetigerDrall, schaetzeLaenge, v0Lauf, stufe, drallMm, zahl, KALIBER, zollText, kaliberFuer, drallFuer, muniWerte, keineJagd, muniSg, topMuni}; return; }
+if (typeof window === 'undefined') { module.exports = {auswahl, laufKaliber, SCHROT, ARTEN, mischen, teilFehler, datenAus, stabilitaet, noetigerDrall, schaetzeLaenge, v0Lauf, stufe, drallMm, zahl, KALIBER, zollText, kaliberFuer, drallFuer, muniWerte, keineJagd, muniSg, topMuni}; return; }
 
 const RW = window.RW;
 if (!RW) return;
@@ -387,7 +397,7 @@ const teileListe = () => Object.values(W.teile).filter(t => !t.geloescht).sort((
 const kurzInfo = t => {
   const d = t.daten || {};
   const lauf = l => [l.kaliber, l.drall && 'Drall 1:' + l.drall, l.lauf && l.lauf + ' mm'].filter(Boolean).join(', ');
-  return [[t.hersteller, t.modell].filter(Boolean).join(' '), ...(t.art === 'waffe' ? (d.laeufe || []).map(lauf) : [d.kaliber || d.vergroesserung || d.bauart || d.kaliber_bis])].filter(Boolean).join(' · ');
+  return [[t.hersteller, t.modell].filter(Boolean).join(' '), ...(d.laeufe ? d.laeufe.map(lauf) : [d.kaliber || d.vergroesserung || d.bauart || d.kaliber_bis])].filter(Boolean).join(' · ');
 };
 function teileStatus(){
   const e = $('#wfSync'); if (!e) return;
@@ -408,20 +418,29 @@ function teileZeigen(){
   teileStatus();
 }
 const eingabe = (n, l, wert, extra = '') => `<label>${l}<input data-e="${n}" type="text" autocomplete="off" value="${esc(wert ?? '')}" ${extra}></label>`;
-const wahlFeld = (n, l, wert, liste) => `<label>${l}<select data-e="${n}"><option value="">nicht angegeben</option>${[...new Set([...liste, wert].filter(Boolean))].map(v => `<option${v === wert ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
-const laufBlock = l => `<div class="wf-lauf"><div class="wf-g">${wahlFeld('kaliber', 'Kaliber', l.kaliber, Object.keys(KALIBER))}${eingabe('drall', 'Drall 1: … (Zoll)', l.drall, 'inputmode="decimal"')}${eingabe('lauf', 'Lauflänge (mm)', l.lauf, 'inputmode="numeric"')}<button type="button" class="wf-b" data-laufweg>Lauf entfernen</button></div></div>`;
+const optHtml = (wert, liste) => { const paare = new Map(liste.map(v => Array.isArray(v) ? v : [v, v])); if (wert && !paare.has(wert)) paare.set(wert, wert);
+  return '<option value="">nicht angegeben</option>' + [...paare].map(([v, t]) => `<option value="${esc(v)}"${v === wert ? ' selected' : ''}>${esc(t)}</option>`).join(''); };
+const wahlFeld = (n, l, wert, liste) => `<label>${l}<select data-e="${n}">${optHtml(wert, liste)}</select></label>`;
+const laufBlock = (l, kaliber, nr) => `<div class="wf-lauf">${nr ? `<p class="wf-m">Lauf ${nr}</p>` : ''}<div class="wf-g">${wahlFeld('kaliber', 'Kaliber', l.kaliber, kaliber)}${eingabe('drall', 'Drall 1: … (Zoll)', l.drall, 'inputmode="decimal"')}${eingabe('lauf', 'Lauflänge (mm)', l.lauf, 'inputmode="numeric"')}${nr ? '' : '<button type="button" class="wf-b" data-laufweg>Lauf entfernen</button>'}</div></div>`;
+const modellVon = (her, mod) => W.daten && W.daten.modelle.find(x => x.hersteller === her && x.modell === mod);
 function formZeigen(t){
   form = {id:t.id || crypto.randomUUID(), art:t.art, neu:!t.id};
   const d = t.daten || {}, a = ARTEN[t.art];
   const felder = a[1].map(([n, l]) => n === 'bauart' ? wahlFeld(n, l, d[n], ['Vorsatzgerät', 'Handgerät', 'Zielgerät'])
     : n === 'kaliber' ? wahlFeld(n, l, d[n], Object.keys(KALIBER))
     : eingabe(n, l, d[n], ['klick', 'gewicht', 'v0', 'v0_selbst', 'laenge'].includes(n) ? 'inputmode="decimal"' : '')).join('');
-  $('#wfTeile').innerHTML = `<h3>${a[0]}: ${form.neu ? 'neu' : 'ändern'}</h3><div class="wf-g">
+  const liste = LISTEN[t.art] && auswahl(W.daten, t.art, t.hersteller);
+  const wer = liste ? wahlFeld('hersteller', 'Hersteller', t.hersteller, liste.hersteller) + wahlFeld('modell', 'Modell', t.modell, liste.modelle)
+    : eingabe('hersteller', 'Hersteller', t.hersteller, 'maxlength="100" list="wfLH"') + eingabe('modell', t.art === 'muni' ? 'Sorte' : 'Modell', t.modell, 'maxlength="100" list="wfLM"');
+  const m = modellVon(t.hersteller, t.modell), kaliber = laufKaliber(W.daten, t.art, m && m.id);
+  const laeufe = t.art === 'drilling' ? [0, 1, 2].map(i => laufBlock((d.laeufe || [])[i] || {}, kaliber, i + 1)).join('')
+    : t.art === 'waffe' ? `<div id="wfLaeufe">${(d.laeufe || [{}]).map(l => laufBlock(l, kaliber)).join('')}</div><button type="button" class="wf-b" data-laufneu>Weiteren Lauf hinzufügen</button>
+      <p class="wf-m">Ein vorgeschlagener Drall kommt aus der Datenbank. Bitte mit deiner Waffe vergleichen.</p>` : '';
+  $('#wfTeile').innerHTML = `<h3>${a[0]}: ${form.neu ? 'neu' : 'ändern'}</h3>${liste && !liste.hersteller.length ? '<p class="wf-m">Die Auswahllisten werden beim ersten Öffnen mit Internet geladen.</p>' : ''}<div class="wf-g">
       <div class="b">${eingabe('name', 'Name (Pflicht)', t.name, 'maxlength="100"')}</div>
-      ${eingabe('hersteller', 'Hersteller', t.hersteller, 'maxlength="100" list="wfLH"')}${eingabe('modell', t.art === 'muni' ? 'Sorte' : 'Modell', t.modell, 'maxlength="100" list="wfLM"')}
+      ${wer}
       ${felder}</div><datalist id="wfLH"></datalist><datalist id="wfLM"></datalist>
-    ${t.art === 'waffe' ? `<div id="wfLaeufe">${(d.laeufe || [{}]).map(laufBlock).join('')}</div><button type="button" class="wf-b" data-laufneu>Weiteren Lauf hinzufügen</button>
-      <p class="wf-m">Ein vorgeschlagener Drall kommt aus der Datenbank. Bitte mit deiner Waffe vergleichen.</p>` : ''}
+    ${laeufe}
     <div class="wf-g"><div class="b">${eingabe('notiz', 'Notiz', t.notiz, 'maxlength="500"')}</div></div>
     <p id="wfFehler" role="alert"></p>
     <div class="wf-akt"><button type="button" class="wf-b" data-ok>Speichern</button><button type="button" class="wf-b" data-ab>Abbrechen</button>${form.neu ? '' : '<button type="button" class="wf-b" data-weg>Löschen</button>'}</div>`;
@@ -429,27 +448,42 @@ function formZeigen(t){
   box.querySelector('.sh').scrollTop = 0;
 }
 const fw = (n, wurzel = $('#wfTeile')) => wurzel.querySelector(`[data-e="${n}"]`);
-// Vorschläge und Werte aus den Nachschlagetabellen, freie Eingabe bleibt immer möglich
+// Listen auffrischen und Werte aus den Nachschlagetabellen vorschlagen
 function vorschlaege(geaendert){
   const d = W.daten; if (!d || !form) return;
-  const her = text(fw('hersteller').value), mod = text(fw('modell').value), kal = fw('kaliber') && fw('kaliber').value;
-  const quelle = form.art === 'waffe' ? d.modelle : form.art === 'sd' ? d.sd : form.art === 'muni' ? d.muni.filter(m => !kal || m.kaliber === kal) : [];
-  const name = x => form.art === 'muni' ? x.sorte : x.modell;
+  const art = form.art, wahl = geaendert === 'hersteller' || geaendert === 'modell';
+  const her = text(fw('hersteller').value);
+  if (geaendert === 'hersteller' && LISTEN[art]) fw('modell').value = '';
+  const mod = text(fw('modell').value), kal = fw('kaliber') && fw('kaliber').value;
+  const setze = (e, wert) => { if (e && (!e.value || e.dataset.auto)) { e.value = wert || ''; e.dataset.auto = wert ? '1' : ''; } };
+  if (LISTEN[art]) {
+    const a = auswahl(d, art, her);
+    fw('hersteller').innerHTML = optHtml(her, a.hersteller);
+    fw('modell').innerHTML = optHtml(mod, a.modelle);
+  }
+  if (art === 'waffe') {
+    const m = modellVon(her, mod), erlaubt = laufKaliber(d, art, m && m.id);
+    $('#wfTeile').querySelectorAll('.wf-lauf').forEach(z => {
+      const k = fw('kaliber', z), alt = wahl && !erlaubt.includes(k.value) ? '' : k.value;
+      k.innerHTML = optHtml(alt, erlaubt);
+      if (!geaendert) return;
+      const l = m && d.laeufe.find(x => x.modell_id === m.id && x.kaliber === alt);
+      setze(fw('drall', z), l && l.drall_mm ? zollText(l.drall_mm) : '');
+    });
+  }
+  if (art === 'optik' && wahl) {
+    const o = (d.optik || []).find(x => x.hersteller === her && x.modell === mod) || {};
+    setze(fw('vergroesserung'), o.vergroesserung); setze(fw('klick'), komma(o.klick)); setze(fw('absehen'), o.absehen);
+  }
+  if (art !== 'muni') return;
+  const quelle = d.muni.filter(m => !kal || m.kaliber === kal);
   const fuellListe = (id, werte) => { $(id).innerHTML = [...new Set(werte)].sort((a, b) => a.localeCompare(b, 'de', {numeric:true})).map(v => `<option value="${esc(v)}"></option>`).join(''); };
   fuellListe('#wfLH', quelle.map(x => x.hersteller));
-  fuellListe('#wfLM', quelle.filter(x => !her || x.hersteller === her).map(name));
-  if (!geaendert) return;
-  const setze = (e, wert) => { if (e && (!e.value || e.dataset.auto)) { e.value = wert || ''; e.dataset.auto = wert ? '1' : ''; } };
-  const treffer = quelle.find(x => x.hersteller === her && name(x) === mod);
-  if (form.art === 'waffe') $('#wfTeile').querySelectorAll('.wf-lauf').forEach(z => {
-    const l = treffer && d.laeufe.find(x => x.modell_id === treffer.id && x.kaliber === fw('kaliber', z).value);
-    setze(fw('drall', z), l && l.drall_mm ? zollText(l.drall_mm) : '');
-  });
-  if (form.art === 'muni' && ['hersteller', 'modell', 'kaliber'].includes(geaendert)) {
-    const w = treffer ? muniWerte(treffer) : {};
-    if (treffer) setze(fw('kaliber'), treffer.kaliber);
-    ['gewicht', 'v0', 'laenge'].forEach(n => setze(fw(n), w[n]));
-  }
+  fuellListe('#wfLM', quelle.filter(x => !her || x.hersteller === her).map(x => x.sorte));
+  if (!['hersteller', 'modell', 'kaliber'].includes(geaendert)) return;
+  const treffer = quelle.find(x => x.hersteller === her && x.sorte === mod), w = treffer ? muniWerte(treffer) : {};
+  if (treffer) setze(fw('kaliber'), treffer.kaliber);
+  ['gewicht', 'v0', 'laenge'].forEach(n => setze(fw(n), w[n]));
 }
 function merken(zeile){
   zeile.geaendert = new Date().toISOString();
@@ -505,7 +539,7 @@ box.addEventListener('click', e => {
   if (k('[data-tab]')) reiter(k('[data-tab]').dataset.tab);
   else if (k('[data-neu]')) formZeigen({art:k('[data-neu]').dataset.neu});
   else if (k('[data-teil]')) formZeigen(W.teile[k('[data-teil]').dataset.teil]);
-  else if (k('[data-laufneu]')) $('#wfLaeufe').insertAdjacentHTML('beforeend', laufBlock({}));
+  else if (k('[data-laufneu]')) $('#wfLaeufe').insertAdjacentHTML('beforeend', laufBlock({}, laufKaliber(W.daten, 'waffe', (modellVon(text(fw('hersteller').value), text(fw('modell').value)) || {}).id)));
   else if (k('[data-laufweg]')) k('.wf-lauf').remove();
   else if (k('[data-ok]')) speichern();
   else if (k('[data-ab]')) { form = null; teileZeigen(); }
@@ -531,9 +565,9 @@ async function laden(){
       if (a.data.length < 1000) return {data:zeilen};
     }
   };
-  const id = W.user, a = await Promise.all(['waffen_modelle', 'waffen_laeufe', 'munition', 'schalldaempfer'].map(alle));
+  const id = W.user, a = await Promise.all(['waffen_modelle', 'waffen_laeufe', 'munition', 'schalldaempfer', 'zieloptik'].map(alle));
   if (a.some(x => x.error || !x.data.length) || W.user !== id || !W.admin) return;   // Fehler: letzter Stand bleibt
-  W.daten = {modelle:a[0].data, laeufe:a[1].data, muni:a[2].data, sd:a[3].data};
+  W.daten = {modelle:a[0].data, laeufe:a[1].data, muni:a[2].data, sd:a[3].data, optik:a[4].data};
   save();
   if (!box.hidden) { fuellen(); rechnen(); vorschlaege(); }
 }
