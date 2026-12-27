@@ -18,9 +18,9 @@ Munitionsdaten bereinigt (5 Einträge entfernt), Rechtetest bestanden (27.12.).
 - Nichts.
 
 ## Bekannte Fehler
-- Wildkamera (27.12.): Fotos erscheinen teils erst Stunden später in der App (bemerkt bei DJBOCK und
-  KRONENRIEDE). Ursache: Der Zeitplan der GitHub-Action (alle zwei Stunden) läuft unzuverlässig und
-  lässt Läufe aus. Ein Start von Hand holt die Fotos nach. Anderer Auslöser noch offen.
+- Keine offenen. Verspätete Wildkamera-Fotos: Seit 27.12. startet Supabase den Abruf stündlich
+  (`wildkamera-ki/zeitplan.sql`), der GitHub-Zeitplan bleibt als Reserve. Teststart erfolgreich, der erste
+  planmäßige Start ist noch nicht beobachtet.
 
 ## Als Nächstes
 Reihenfolge noch nicht festgelegt.

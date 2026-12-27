@@ -6,6 +6,10 @@ on:
   schedule:
     - cron: '13 */2 * * *'
   workflow_dispatch:
+# Nie zwei Laeufe gleichzeitig (Start durch Supabase, siehe wildkamera-ki/zeitplan.sql, und GitHub-Zeitplan).
+concurrency:
+  group: wildart-erkennung
+  cancel-in-progress: false
 jobs:
   erkennen:
     runs-on: ubuntu-latest
