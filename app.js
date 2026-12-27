@@ -21,9 +21,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- Updates: Neuerungen für die Nutzer ---------- */
 // Bei jeder Veröffentlichung mit sichtbarer Neuerung oben ergänzen: {v:46, datum:'21.12.2026', text:'…'} (keine Namen, Repo ist öffentlich)
 const UPDATES = [
-  {v:68, datum:'27.12.2026', text:'Neu unter „Mehr“ (nur für den Admin): Einschießen. Rechnet aus Treffern oder einem Foto der Scheibe die Klicks am Zielfernrohr, mit geführter Anleitung, Zielscheibe und Flugbahn.'},
   {v:56, datum:'26.12.2026', text:'Neu unter „Mehr“: Jagdplanung. Dort siehst du für jeden Monat, welches Wild sich am meisten lohnt und warum, ob du besser früh, spät oder nachts ansitzt und was gerade Schonzeit hat.'},
-  {v:54, datum:'26.12.2026', text:'Wildkamera (nur für den Admin): Nach einem Ansitz kannst du eintragen, was gekommen ist. Die Aussichten lernen daraus, nennen für jede Wildart eine beste Zeit und berücksichtigen das Wetter von heute.'},
   {v:47, datum:'21.12.2026', text:'Das Windfeld unten ist jetzt niedriger, dadurch siehst du mehr von der Karte.'},
   {v:46, datum:'21.12.2026', text:'Neu: Unten rechts auf „Regenkarte“ tippen öffnet die Regenvorschau (Windy) für die Region. Daneben steht, ob Nebel zu erwarten ist.'}
 ];
@@ -45,7 +43,7 @@ updatesPunkt();
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js und ?v= bei den eigenen Dateien). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 68;
+const APP_VERSION = 69;
 const VERSION_TEXT = '1.' + APP_VERSION;   // so wird die Nummer angezeigt
 $('#ver').textContent = 'Version ' + VERSION_TEXT;
 // Das Handy bitten, die gespeicherten Daten (Strecke mit Fotos) nicht von sich aus zu löschen
