@@ -4,7 +4,7 @@
 Absicherungen (27./28.12., App-Version unverändert): Paketversionen und Actions der Wildart-Erkennung festgelegt
 (Lauf erfolgreich); Kamerafotos im Speicher folgen jetzt dem Revier (mit zurückgerolltem Rechtetest geprüft); Rechte
 nachgeschärft; alte Edge Function `foto-einlass` entfernt; Passwörter mindestens 10 Zeichen mit Buchstaben und Zahlen.
-Anmeldung und Wildkamera-Fotos in der App noch nicht ausprobiert.
+Am Handy getestet (28.12.), alles bestanden: Ab- und Anmelden, Wildkamera-Fotos, Hundeausbildung speichern.
 
 Davor: 1.77 (27.12.): Module entkoppelt (fällt eines aus, laufen die anderen weiter), beim Abmelden Hinweis auf Daten, die nur auf
 dem Gerät liegen, mit Export der Strecke. Neuer Test `ausfall-test.js`. Am Handy noch nicht ausprobiert.
@@ -53,7 +53,6 @@ dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobier
 
 ## Als Nächstes
 Reihenfolge noch nicht festgelegt.
-- In der App testen: abmelden und anmelden, Wildkamera-Fotos ansehen, Hundeausbildung speichern.
 - Wildkamera-Aufräumen scharf schalten (`--loeschen` in `wildart-erkennung.yml`), nach Ansicht des Testlaufs.
 - Munition: fehlende Sorten ergänzen, RWS zuerst.
 
