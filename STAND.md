@@ -1,7 +1,12 @@
-# Stand der Jagd-App (27.12.2026, Version 1.77)
+# Stand der Jagd-App (28.12.2026, Version 1.77)
 
 ## Letzter Schritt
-1.77 (27.12.): Module entkoppelt (fällt eines aus, laufen die anderen weiter), beim Abmelden Hinweis auf Daten, die nur auf
+Absicherungen (27./28.12., App-Version unverändert): Paketversionen und Actions der Wildart-Erkennung festgelegt
+(Lauf erfolgreich); Kamerafotos im Speicher folgen jetzt dem Revier (mit zurückgerolltem Rechtetest geprüft); Rechte
+nachgeschärft; alte Edge Function `foto-einlass` entfernt; Passwörter mindestens 10 Zeichen mit Buchstaben und Zahlen.
+Anmeldung und Wildkamera-Fotos in der App noch nicht ausprobiert.
+
+Davor: 1.77 (27.12.): Module entkoppelt (fällt eines aus, laufen die anderen weiter), beim Abmelden Hinweis auf Daten, die nur auf
 dem Gerät liegen, mit Export der Strecke. Neuer Test `ausfall-test.js`. Am Handy noch nicht ausprobiert.
 
 Davor: 1.76 (27.12.): Revierbuch; Wind und Temperatur an den Ansitz-Beobachtungen. Am Handy noch nicht ausprobiert.
@@ -12,6 +17,7 @@ Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), ei
 dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobiert.
 
 ## Erledigt
+- 27./28.12.: Absicherungen (feste Paketversionen, Kamerafotos je Revier, Rechte, Passwortregeln, alte Edge Function entfernt)
 - 1.77 (27.12.): Module entkoppelt, `ausfall-test.js`, Hinweis und Strecken-Export beim Abmelden
 - 1.76 (27.12.): Revierbuch (Tabelle `revierbuch`, nur eigene Zeilen); Wind und Temperatur an den Ansitz-Beobachtungen
 - 1.75 (27.12.): Hundeausbildung, Menü „Mehr“ in Gruppen, versteckte Menüeinträge wirklich versteckt
@@ -47,6 +53,7 @@ dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobier
 
 ## Als Nächstes
 Reihenfolge noch nicht festgelegt.
+- In der App testen: abmelden und anmelden, Wildkamera-Fotos ansehen, Hundeausbildung speichern.
 - Wildkamera-Aufräumen scharf schalten (`--loeschen` in `wildart-erkennung.yml`), nach Ansicht des Testlaufs.
 - Munition: fehlende Sorten ergänzen, RWS zuerst.
 
@@ -67,6 +74,7 @@ Reihenfolge noch nicht festgelegt.
 ## Ideen / später
 
 ## Verworfen
+- 27.12.: Schutz vor geleakten Passwörtern bei Supabase (kostenpflichtig, alles bleibt kostenlos)
 - 27.12.: Windrichtungs-Sensor im Revier (zu teuer)
 
 ## Kleine offene Punkte
