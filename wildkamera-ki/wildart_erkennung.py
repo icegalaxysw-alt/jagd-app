@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Ordnet neuen Wildkamera-Fotos (Tabelle kamera_fotos, Spalte wildart leer) per SpeciesNet
 eine Wildart zu. Laeuft als GitHub-Action (.github/workflows/wildart-erkennung.yml), kein eigener
-Server noetig. Siehe PLAN-Wildkamera.md fuer den Hintergrund."""
+Server noetig. Siehe PLAN-Wildkamera.md fuer den Hintergrund.
+
+Achtung: Die Protokolle der Action sind oeffentlich. Deshalb hier nie Kennungen, Fotopfade oder Wildarten
+ausgeben, nur Anzahlen und Fehlerarten."""
 
 import json
 import os
@@ -47,7 +50,7 @@ def api_get(path):
         with urllib.request.urlopen(req) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
-        print(f"Supabase-Antwort: {e.read().decode('utf-8', 'replace')}", file=sys.stderr)
+        print(f"Supabase-Fehler: HTTP {e.code}", file=sys.stderr)
         raise
 
 
@@ -135,7 +138,7 @@ def main():
                 lade_foto(foto["foto_pfad"], ziel)
                 pfad_zu_id[os.path.abspath(ziel)] = foto["id"]
             except urllib.error.HTTPError as e:
-                print(f"Download fehlgeschlagen fuer {foto['foto_pfad']}: {e}", file=sys.stderr)
+                print(f"Download fehlgeschlagen: HTTP {e.code}", file=sys.stderr)
 
         if not pfad_zu_id:
             print("Keine Fotos konnten geladen werden.")
@@ -154,17 +157,18 @@ def main():
         with open(predictions_json, encoding="utf-8") as f:
             ergebnis = json.load(f)
 
+        eingeordnet = 0
         for eintrag in ergebnis.get("predictions", []):
             dateipfad = os.path.abspath(eintrag.get("filepath", ""))
             foto_id = pfad_zu_id.get(dateipfad)
             if not foto_id:
                 continue
             detections = eintrag.get("detections") or []
-            klasse = (detections[0].get("processed_classification") or {}).get("class") if detections else None
             wildart = wildart_aus_foto(detections)
             # wildart=is.null: eine inzwischen von Hand gesetzte Wildart nie ueberschreiben.
             api_patch(f"/rest/v1/kamera_fotos?id=eq.{foto_id}&wildart=is.null", {"wildart": wildart})
-            print(f"{foto_id}: {klasse!r} -> {wildart}")
+            eingeordnet += 1
+        print(f"{eingeordnet} Fotos eingeordnet.")
 
 
 if __name__ == "__main__":
