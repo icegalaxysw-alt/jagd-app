@@ -48,7 +48,8 @@ const RASSEN = [
 
 const HKEY = 'revierfaehrten.v1', LAUF = 'revierfaehrten.lauf';
 const lies = (k, leer) => { try { return JSON.parse(localStorage.getItem(k)) || leer; } catch(e) { return leer; } };
-let D = Object.assign({liste:{}, queue:{}, wahl:{rasse:'dl', pruefung:'hzp', fach:'haarschleppe'}}, lies(HKEY, {}));
+// revier: Fährten anderer Mitglieder, ergebnisse: deren Nacharbeit an meinen Fährten (beides nur Kopie der letzten Abfrage)
+let D = Object.assign({liste:{}, queue:{}, revier:[], ergebnisse:[], wahl:{rasse:'dl', pruefung:'hzp', fach:'haarschleppe'}}, lies(HKEY, {}));
 let lauf = lies(LAUF, null);      // laufende Aufzeichnung: {art:'legen'|'nach', f, weg, marken}
 const merken = () => { try { localStorage.setItem(HKEY, JSON.stringify(D)); return true; } catch(e) { toast('Nicht speicherbar, Speicher voll.'); return false; } };
 const laufMerken = () => { try { lauf ? localStorage.setItem(LAUF, JSON.stringify(lauf)) : localStorage.removeItem(LAUF); } catch(e) {} };
@@ -162,6 +163,10 @@ function nacharbeiten(f){
   wetterAn(f.weg[0]).then(w => { if (lauf && lauf.art === 'nach') { lauf.wetter = w; laufMerken(); } });
 }
 
+// Fremde Fährte: Das Original bleibt unberührt, gespeichert wird erst beim Stopp eine eigene Kopie mit dem Ergebnis
+const meineKopie = r => Object.values(D.liste).find(f => !f.deleted && f.von && f.von.user === r.user && f.von.id === r.id);
+const fremdeNacharbeiten = r => nacharbeiten({...r.f, id:newId(), von:{user:r.user, id:r.id, name:r.name}});
+
 /* ---------- Auswahl und Liste ---------- */
 function gewaehlt(){
   const r = rasseVon(D.wahl.rasse);
@@ -184,6 +189,10 @@ function auswahl(){
   $('#hVorgabe').textContent = f.info + (p.quelle ? ` (Quelle: ${p.quelle})` : '') + (r.hinweis && p.quelle ? ' ' + r.hinweis : '');
   if (RW.hundeNeu) RW.hundeNeu();
 }
+function aufKarte(f){
+  zeichnen(f); $('#hunde').hidden = true;
+  map.fitBounds(L.latLngBounds(f.weg.concat(f.nach ? f.nach.weg : [])), {padding:[40, 40], maxZoom:18});
+}
 function liste(){
   const box = $('#hListe'); box.textContent = '';
   const alle = Object.values(D.liste).filter(f => !f.deleted && f.kind !== 'uebung').sort((a, b) => b.ts - a.ts);
@@ -191,20 +200,42 @@ function liste(){
   for (const f of alle) {
     const el = document.createElement('div'); el.className = 'kitem';
     el.innerHTML = `<div class="i"><b>${RW.esc(f.fach)} · ${RW.esc(rasseVon(f.rasse).name)}</b>${RW.esc(f.pruefung)} · ${tag(f.ts)} ${uhr(f.ts)} · ${Math.round(meter(f.weg))} m<br>`
-      + (f.nach ? `nachgearbeitet nach ${dauer(stehzeit(f))}` : `steht seit ${dauer(stehzeit(f))}`) + '<div class="acts"></div></div>';
+      + (f.von ? `gelegt von ${RW.esc(f.von.name)} · ` : '') + (f.nach ? `nachgearbeitet nach ${dauer(stehzeit(f))}` : `steht seit ${dauer(stehzeit(f))}`) + '<div class="acts"></div></div>';
     const acts = el.querySelector('.acts');
     const knopf = (text, tun) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (tun) b.onclick = tun; acts.append(b); return b; };
     if (f.nach) armButton(knopf('Neu nacharbeiten'), 'Zweite Linie ersetzen?', () => nacharbeiten(f));
     else knopf('Nacharbeiten', () => nacharbeiten(f));
-    knopf('Karte', () => { zeichnen(f); $('#hunde').hidden = true; map.fitBounds(L.latLngBounds(f.weg), {padding:[40, 40], maxZoom:18}); });
+    knopf('Karte', () => aufKarte(f));
     knopf('Teilen', e => teilen(f, e.currentTarget));
     armButton(knopf('Löschen'), 'Wirklich löschen?', () => {
       ablegen({id:f.id, ts:f.ts, upd:f.upd, deleted:true, weg:[], marken:[]}); leeren(); liste();
     });
+    // So haben andere Mitglieder diese Fährte gearbeitet
+    if (!f.von) for (const e of D.ergebnisse.filter(x => x.id === f.id)) {
+      const g = {...f, nach:e.nach}, z = document.createElement('div'); z.className = 'kmeta';
+      z.textContent = `${e.name}: ${tag(e.nach.ts)} ${uhr(e.nach.ts)}, nach ${dauer(stehzeit(g))}, ${Math.round(meter(e.nach.weg))} m`;
+      const za = document.createElement('div'); za.className = 'acts';
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Karte'; b.setAttribute('aria-label', `Nacharbeit von ${e.name} auf der Karte`);
+      b.onclick = () => aufKarte(g); za.append(b); z.append(za); el.querySelector('.i').append(z);
+    }
     box.append(el);
   }
+  revierListe();
   const n = Object.keys(D.queue).length;
   $('#hStand').textContent = n ? `${n} Änderung(en) nur auf diesem Gerät, noch nicht in der Cloud.` : '';
+}
+function revierListe(){
+  const box = $('#hRevier'); box.textContent = '';
+  if (!D.revier.length) box.innerHTML = '<p class="kmeta">Noch keine Fährte von anderen Mitgliedern.</p>';
+  for (const r of [...D.revier].sort((a, b) => b.f.ts - a.f.ts)) {
+    const f = r.f, fertig = meineKopie(r), el = document.createElement('div'); el.className = 'kitem';
+    el.innerHTML = `<div class="i"><b>${RW.esc(f.fach)} · ${RW.esc(rasseVon(f.rasse).name)}</b>gelegt von ${RW.esc(r.name)} · ${RW.esc(f.pruefung)} · ${tag(f.ts)} ${uhr(f.ts)} · ${Math.round(meter(f.weg))} m<br>`
+      + (fertig ? 'von dir nachgearbeitet, siehe „Gespeicherte Fährten“' : `steht seit ${dauer(stehzeit(f))}`) + '<div class="acts"></div></div>';
+    const knopf = (text, tun) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = tun; el.querySelector('.acts').append(b); };
+    if (!fertig) knopf('Nacharbeiten', () => fremdeNacharbeiten(r));
+    knopf('Karte', () => aufKarte(f));
+    box.append(el);
+  }
 }
 $('#bPlan').insertAdjacentHTML('afterend', '<button id="bHunde" role="menuitem">Hundeausbildung <small>Fährten und Übungen</small></button>');
 $('#bHunde').onclick = () => {
@@ -308,7 +339,15 @@ async function teilen(f, knopf){
 }
 $('#hSenden').onclick = () => { if (vorschau) senden(vorschau.datei); };
 
-/* ---------- Cloud-Abgleich: jeder sieht nur seine eigenen Fährten (RLS in der Datenbank) ---------- */
+/* ---------- Cloud-Abgleich: Tabelle nur eigene Zeilen (RLS), Fährten des Reviers nur lesend über faehrten_im_revier() ---------- */
+async function revierHolen(){
+  const {data, error} = await sb.rpc('faehrten_im_revier');
+  if (error) throw error;
+  const gut = data.filter(r => r.art === 'ergebnis' ? r.data.nach.weg.length : r.data.weg.length);
+  D.revier = gut.filter(r => r.art === 'faehrte').map(r => ({user:r.user_id, id:r.id, name:r.name, f:r.data}));
+  D.ergebnisse = gut.filter(r => r.art === 'ergebnis').map(r => ({id:r.data.von.id, name:r.name, nach:r.data.nach}));
+  merken();
+}
 let laeuft = false, nochmal = false;
 async function abgleich(){
   if (!sb || !session || !navigator.onLine) return;
@@ -330,6 +369,7 @@ async function abgleich(){
     }
     merken();
   } catch(e) { console.warn('Fährten-Abgleich', e); }
+  try { await revierHolen(); } catch(e) { console.warn('Fährten im Revier', e); }   // offline bleibt die letzte Kopie
   laeuft = false;
   if (!$('#hunde').hidden) { liste(); if (RW.hundeNeu) RW.hundeNeu(); }
   if (nochmal) { nochmal = false; abgleich(); }

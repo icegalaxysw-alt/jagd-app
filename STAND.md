@@ -1,7 +1,11 @@
-# Stand der Jagd-App (28.12.2026, Version 1.77)
+# Stand der Jagd-App (30.12.2026, Version 1.78)
 
 ## Letzter Schritt
-Absicherungen (27./28.12., App-Version unverändert): Paketversionen und Actions der Wildart-Erkennung festgelegt
+1.78 (30.12.): Hundeausbildung: Gelegte Fährten erscheinen automatisch bei allen Mitgliedern des Reviers („Fährten im
+Revier“), jeder kann sie nacharbeiten, das Ergebnis sieht auch, wer sie gelegt hat. Datenbankfunktion
+`faehrten_im_revier` (`datenbank/faehrten-revier.sql`) ist angelegt, Rechtetest bestanden. Am Handy noch nicht ausprobiert.
+
+Davor: Absicherungen (27./28.12., App-Version unverändert): Paketversionen und Actions der Wildart-Erkennung festgelegt
 (Lauf erfolgreich); Kamerafotos im Speicher folgen jetzt dem Revier (mit zurückgerolltem Rechtetest geprüft); Rechte
 nachgeschärft; alte Edge Function `foto-einlass` entfernt; Passwörter mindestens 10 Zeichen mit Buchstaben und Zahlen.
 Am Handy getestet (28.12.), alles bestanden: Ab- und Anmelden, Wildkamera-Fotos, Hundeausbildung speichern.
@@ -17,6 +21,7 @@ Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), ei
 dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobiert.
 
 ## Erledigt
+- 1.78 (30.12.): Hundeausbildung: Fährten im Revier gemeinsam nacharbeiten
 - 27./28.12.: Absicherungen (feste Paketversionen, Kamerafotos je Revier, Rechte, Passwortregeln, alte Edge Function entfernt)
 - 1.77 (27.12.): Module entkoppelt, `ausfall-test.js`, Hinweis und Strecken-Export beim Abmelden
 - 1.76 (27.12.): Revierbuch (Tabelle `revierbuch`, nur eigene Zeilen); Wind und Temperatur an den Ansitz-Beobachtungen
@@ -66,7 +71,7 @@ Reihenfolge noch nicht festgelegt.
 - Jagdplanung nach Monat
 - Meine Waffen: Ausrüstung und Drallrechner (Admin)
 - Einschießen: Klick-Rechner, Scheibe, Flugbahn, Trefferfoto (Admin)
-- Hundeausbildung
+- Hundeausbildung, gelegte Fährten für alle Mitglieder des Reviers
 - Revierbuch: Sichtungen und Notizen mit Ort, Wind und Temperatur, auch offline
 - Private Ansitzplanung (nur freigeschaltetes Konto)
 
