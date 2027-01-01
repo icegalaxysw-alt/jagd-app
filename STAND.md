@@ -2,7 +2,7 @@
 
 ## Letzter Schritt
 1.92 (01.01.): Beim Bearbeiten aus der Strecke lag das Formular hinter der Liste; jetzt davor. Im Browser geprüft,
-Tests bestanden. Noch nicht veröffentlicht.
+Tests bestanden. Veröffentlicht ohne Update-Eintrag.
 
 Davor:
 1.91 (01.01.): Rückmeldung beim Speichern. Die Bestätigung liegt jetzt über allen Fenstern (vorher dahinter, unsichtbar).
