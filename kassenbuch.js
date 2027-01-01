@@ -203,7 +203,10 @@ function speichern(){
 }
 
 /* ---------- Eigene Reviere, jedes mit seiner Preisliste (was ans Revier zu zahlen ist) ---------- */
+// Getippt, aber noch nicht gespeichert? Dann darf der Neuaufbau (z. B. nach dem Abgleich) die Liste nicht ersetzen.
+const ungespeichert = d => [...d.querySelectorAll('input')].some(i => i.value !== i.defaultValue || i.checked !== i.defaultChecked);
 function reviereZeigen(){
+  const alt = new Map([...$('#kbReviere').children].map(d => [d.dataset.id, d]));
   const offenIds = [...$('#kbReviere').querySelectorAll('details[open]')].map(d => d.dataset.id);
   $('#kbReviere').innerHTML = reviere().map(r => `<details data-id="${esc(r.id)}"${offenIds.includes(r.id) ? ' open' : ''}><summary>Preisliste ${esc(r.name)}</summary>
     ${ARTEN_K.map(a => `<label class="kfld">${a[1]} je ${STUECK.includes(a[0]) ? 'Stück' : 'kg'} in €<input data-art="${a[0]}" inputmode="decimal" autocomplete="off" value="${r.preise && r.preise[a[0]] ? alsText(r.preise[a[0]]) : ''}"></label>`).join('')}
@@ -212,6 +215,7 @@ function reviereZeigen(){
     <button class="kgo alt" type="button" data-tun="speichern">Speichern</button>
     <button class="kgo alt" type="button" data-tun="weg">Revier entfernen</button>
   </details>`).join('');
+  for (const d of [...$('#kbReviere').children]) { const a = alt.get(d.dataset.id); if (a && ungespeichert(a)) d.replaceWith(a); }
 }
 const nameFrei = (n, id) => !reviere().some(r => r.id !== id && r.name.toLowerCase() === n.toLowerCase()) && !['alle', 'allgemein'].includes(n.toLowerCase());
 function revierNeu(){
@@ -241,7 +245,7 @@ function revierKnopf(b){
     const neu = {...r, name:n, preise, guthaben:feld.querySelector('.kbGut').checked};
     if (!ablegen(neu)) return;
     nachziehen(neu);
-    feld.open = false;   // Preisliste zuklappen
+    feld.remove();   // wird gleich frisch und zugeklappt neu aufgebaut
     toast('Gespeichert.');
   }
   reviereZeigen(); liste(); abgleich();

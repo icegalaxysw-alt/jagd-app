@@ -2,6 +2,7 @@
 
 ## Letzter Schritt
 1.91 (01.01.): Rückmeldung beim Speichern. Die Bestätigung liegt jetzt über allen Fenstern (vorher dahinter, unsichtbar).
+Kassenbuch: eingetippte Preise gehen beim Abgleich nicht mehr verloren (im Rechner-Browser nachgestellt und geprüft).
 Abschuss, Revierbuch, Preisliste, Sitz-Beobachtung und Offline-Speichern schließen nach Erfolg; bei Fehler bleibt alles offen.
 Probe im Rechner-Browser bestanden, am Handy noch nicht. Noch nicht veröffentlicht.
 
