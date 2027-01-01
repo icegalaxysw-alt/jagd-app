@@ -2,7 +2,7 @@
 
 ## Letzter Schritt
 1.94 (01.01.): Kassenbuch für alle Freigeschalteten, jeder nur das eigene (Datenbankregeln schon umgestellt,
-`datenbank/kassenbuch.sql`). Rechtetest 7 von 7 und Tests bestanden. Noch nicht veröffentlicht, mit dem Testkonto noch nicht probiert.
+`datenbank/kassenbuch.sql`). Rechtetest 7 von 7 und Tests bestanden. Veröffentlicht mit Update-Eintrag, mit dem Testkonto noch nicht probiert.
 
 Davor:
 1.93 (01.01.): Abschuss-Formular mit Datum und Uhrzeit (neu: jetzt vorausgefüllt, beim Bearbeiten änderbar, nicht in der
