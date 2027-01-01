@@ -4,7 +4,7 @@
 1.91 (01.01.): Rückmeldung beim Speichern. Die Bestätigung liegt jetzt über allen Fenstern (vorher dahinter, unsichtbar).
 Kassenbuch: eingetippte Preise gehen beim Abgleich nicht mehr verloren (im Rechner-Browser nachgestellt und geprüft).
 Abschuss, Revierbuch, Preisliste, Sitz-Beobachtung und Offline-Speichern schließen nach Erfolg; bei Fehler bleibt alles offen.
-Probe im Rechner-Browser bestanden, am Handy noch nicht. Noch nicht veröffentlicht.
+Probe im Rechner-Browser bestanden, am Handy noch nicht. Veröffentlicht ohne Update-Eintrag (live geprüft).
 
 Davor:
 1.90 (01.01.): Strecke in der Cloud, für alle Mitglieder, jeder sieht nur die eigene. Vorhandene Abschüsse lädt das Gerät selbst hoch, Fotos
@@ -81,7 +81,7 @@ Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), ei
 dem Gerät), neue Windpfeile, Hinweis hinter ⓘ.
 
 ## Erledigt
-- 1.91 (01.01.): Nach dem Speichern schließt das Formular, Bestätigung sichtbar (noch nicht veröffentlicht)
+- 1.91 (01.01.): Nach dem Speichern schließt das Formular, Bestätigung sichtbar
 - 1.90 (01.01.): Strecke in der Cloud (jeder nur die eigene)
 - 1.89 (01.01.): Kassenbuch (Admin)
 - 1.88 (01.01.): Rezepte ohne Suchfeld, aufgeklappt (Admin)
