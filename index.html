@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://embed.windy.com; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.tile.opentopomap.org https://server.arcgisonline.com https://cdnjs.cloudflare.com https://unpkg.com https://cwbxqfkunnedsokdgwli.supabase.co; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://cwbxqfkunnedsokdgwli.supabase.co https://api.open-meteo.com https://api.brightsky.dev https://overpass-api.de https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.tile.opentopomap.org https://server.arcgisonline.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://embed.windy.com; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.tile.opentopomap.org https://server.arcgisonline.com https://cdnjs.cloudflare.com https://unpkg.com https://cwbxqfkunnedsokdgwli.supabase.co; connect-src 'self' data: blob: https://cwbxqfkunnedsokdgwli.supabase.co https://api.open-meteo.com https://api.brightsky.dev https://overpass-api.de https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.tile.opentopomap.org https://server.arcgisonline.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#1d2a1f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css" integrity="sha384-nfYqa/3Xh7kCl9/bO8fCcmqGuhuVWAle+CQgdE/LdgaQiO6fSkKh8C0fLdCVrrQJ" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=82">
+<link rel="stylesheet" href="app.css?v=83">
 </head>
 <body>
 <div id="map"></div>
@@ -155,7 +155,7 @@
 </div>
 <div id="mett" class="ov" hidden>
   <div class="sh">
-    <div class="sh-head"><h2>Wurstfleisch-Lager</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
+    <div class="sh-head"><h2>Wildbret-Lager</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
     <div class="chips" id="mwFilter" role="group" aria-label="Nach Wildart filtern"></div>
     <div class="klbl">Gesamtlager</div>
     <div id="mwGesamt"></div>
@@ -164,8 +164,6 @@
     <div id="mwWahl"><button class="kgo" id="mwPlus" type="button">+ Eingefroren</button><button class="kgo alt" id="mwMinus" type="button">− Entnommen</button></div>
     <div id="mwForm" hidden>
       <div class="klbl" id="mwTitel"></div>
-      <label class="kgo alt" id="mwFotoBox">📷 Aufkleber fotografieren<input type="file" id="mwFoto" accept="image/*" capture="environment" class="vh"></label>
-      <div class="kmeta" id="mwErkannt" aria-live="polite"></div>
       <div class="klbl">Wildart</div><div class="chips" id="mwArt"></div>
       <div class="klbl">Wofür</div><div class="chips" id="mwZweck"></div>
       <label class="kfld">Gewicht in kg<input id="mwKg" inputmode="decimal" autocomplete="off" placeholder="z. B. 1,5"></label>
@@ -243,28 +241,27 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.js" integrity="sha384-7CTDkMmRSjHvjl8ftuwzLq/ogrEnsuNoi3825eH06KuMNWWwcfaNIHol5+I3EAzO" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
-<script src="basis.js?v=82"></script>
-<script src="karte.js?v=82"></script>
-<script src="wetter.js?v=82"></script>
-<script src="werkzeuge.js?v=82"></script>
-<script src="strecke.js?v=82"></script>
-<script src="kirr.js?v=82"></script>
-<script src="app.js?v=82"></script>
-<script src="aufgaben.js?v=82"></script>
-<script src="drueckjagd.js?v=82"></script>
-<script src="wildkamera.js?v=82"></script>
-<script src="jagdplan.js?v=82"></script>
-<script src="jagdzeiten.js?v=82"></script>
-<script src="waffen.js?v=82"></script>
-<script src="einschiessen-rechnen.js?v=82"></script>
-<script src="einschiessen-foto.js?v=82"></script>
-<script src="einschiessen.js?v=82"></script>
-<script src="ansitz.js?v=82"></script>
-<script src="hunde.js?v=82"></script>
-<script src="uebungen.js?v=82"></script>
-<script src="revierbuch.js?v=82"></script>
-<script src="mettwurst-lesen.js?v=82"></script>
-<script src="mettwurst.js?v=82"></script>
-<script src="rezepte.js?v=82"></script>
+<script src="basis.js?v=83"></script>
+<script src="karte.js?v=83"></script>
+<script src="wetter.js?v=83"></script>
+<script src="werkzeuge.js?v=83"></script>
+<script src="strecke.js?v=83"></script>
+<script src="kirr.js?v=83"></script>
+<script src="app.js?v=83"></script>
+<script src="aufgaben.js?v=83"></script>
+<script src="drueckjagd.js?v=83"></script>
+<script src="wildkamera.js?v=83"></script>
+<script src="jagdplan.js?v=83"></script>
+<script src="jagdzeiten.js?v=83"></script>
+<script src="waffen.js?v=83"></script>
+<script src="einschiessen-rechnen.js?v=83"></script>
+<script src="einschiessen-foto.js?v=83"></script>
+<script src="einschiessen.js?v=83"></script>
+<script src="ansitz.js?v=83"></script>
+<script src="hunde.js?v=83"></script>
+<script src="uebungen.js?v=83"></script>
+<script src="revierbuch.js?v=83"></script>
+<script src="mettwurst.js?v=83"></script>
+<script src="rezepte.js?v=83"></script>
 </body>
 </html>

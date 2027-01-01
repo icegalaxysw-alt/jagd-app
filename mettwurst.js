@@ -1,9 +1,16 @@
 'use strict';
-/* ---------- Wurstfleisch-Lager: eingefrorenes Wildfleisch in kg je Wildart und Verwendung (nur Admin) ---------- */
+/* ---------- Wildbret-Lager: eingefrorenes Wildfleisch in kg je Wildart und Verwendung (nur Admin) ---------- */
 (() => {
 const {esc, armButton, toast, newId} = RW;
 const MKEY = 'mettwurst.v1';
-const ARTEN_M = [['reh', 'Reh'], ['sau', 'Schwarzwild'], ['dam', 'Damwild'], ['rot', 'Rotwild']];
+const ARTEN_M = [['reh', 'Reh'], ['sau', 'Schwarzwild'], ['dam', 'Damwild'], ['rot', 'Rotwild'], ['ente', 'Ente'], ['gans', 'Gans']];
+const WEITERE = ['ente', 'gans'];     // stehen hinter den drei Punkten
+let mehr = false;
+const artKnoepfe = (vorne, an) => {
+  const auf = mehr || WEITERE.includes(an);
+  return knoepfe([...vorne, ...ARTEN_M.filter(a => auf || !WEITERE.includes(a[0]))], an)
+    + (auf ? '' : '<button type="button" data-mehr aria-label="Mehr Tierarten" title="Mehr Tierarten">⋯</button>');
+};
 const ZWECKE = [['mett', 'Mettwurst'], ['brat', 'Bratwurst'], ['pfeff', 'Pfefferbeißer']];
 const name = (liste, id) => (liste.find(a => a[0] === id) || [0, id])[1];
 const artName = id => name(ARTEN_M, id);
@@ -30,10 +37,10 @@ let filter = '';                  // Wildart, '' = alle
 const box = $('#mett');
 let form = null;                  // {raus, art, z}
 function lager(){
-  $('#mwFilter').innerHTML = knoepfe([['', 'Alle'], ...ARTEN_M], filter);
+  $('#mwFilter').innerHTML = artKnoepfe([['', 'Alle']], filter);
   $('#mwGesamt').textContent = kgText(bestand(filter));
   $('#mwZwecke').textContent = jeZweck(filter);
-  $('#mwArten').innerHTML = filter ? '' : ARTEN_M.map(a => `<div><span>${a[1]}<small>${jeZweck(a[0])}</small></span><b>${kgText(bestand(a[0]))}</b></div>`).join('');
+  $('#mwArten').innerHTML = filter ? '' : ARTEN_M.filter(a => !WEITERE.includes(a[0]) || bestand(a[0])).map(a => `<div><span>${a[1]}<small>${jeZweck(a[0])}</small></span><b>${kgText(bestand(a[0]))}</b></div>`).join('');
 }
 function liste(){
   lager();
@@ -64,14 +71,13 @@ function umstellen(e, z){
 
 /* ---------- Buchen ---------- */
 function artZeigen(){
-  $('#mwArt').innerHTML = knoepfe(ARTEN_M, form.art);
+  $('#mwArt').innerHTML = artKnoepfe([], form.art);
   $('#mwZweck').innerHTML = knoepfe(ZWECKE, form.z);
 }
 function oeffnen(raus){
   form = {raus, art:filter || null, z:null};
   $('#mwForm').hidden = false; $('#mwWahl').hidden = true;
   $('#mwTitel').textContent = raus ? 'Entnehmen' : 'Einfrieren';
-  $('#mwFotoBox').hidden = raus; $('#mwFoto').value = ''; $('#mwErkannt').textContent = '';
   $('#mwKg').value = ''; $('#mwDatum').value = heute();
   artZeigen();
 }
@@ -79,9 +85,9 @@ function schliessen(){ form = null; $('#mwForm').hidden = true; $('#mwWahl').hid
 $('#mwPlus').onclick = () => oeffnen(false);
 $('#mwMinus').onclick = () => oeffnen(true);
 $('#mwAbbrechen').onclick = schliessen;
-$('#mwArt').onclick = e => { const b = e.target.closest('button'); if (b) { form.art = b.dataset.v; artZeigen(); } };
+$('#mwArt').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('mehr' in b.dataset) mehr = true; else form.art = b.dataset.v; artZeigen(); };
 $('#mwZweck').onclick = e => { const b = e.target.closest('button'); if (b) { form.z = b.dataset.v; artZeigen(); } };
-$('#mwFilter').onclick = e => { const b = e.target.closest('button'); if (b) { filter = b.dataset.v; liste(); } };
+$('#mwFilter').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('mehr' in b.dataset) mehr = true; else filter = b.dataset.v; liste(); };
 $('#mwSpeichern').onclick = () => {
   if (!form.art) return toast('Bitte die Wildart antippen.');
   if (!form.z) return toast('Bitte Mettwurst, Bratwurst oder Pfefferbeißer antippen.');
@@ -93,89 +99,6 @@ $('#mwSpeichern').onclick = () => {
   if (form.raus && g > da) return toast(`${artName(form.art)} für ${name(ZWECKE, form.z)}: nur ${kgText(da)} im Lager.`);
   if (!ablegen({id:newId(), datum, art:form.art, z:form.z, g:form.raus ? -g : g, upd:0})) return;
   toast('Gespeichert.'); schliessen(); liste(); abgleich();
-};
-
-/* ---------- Foto: Aufkleber auf dem Gerät auslesen, das Foto wird weder verschickt noch gespeichert ---------- */
-const CDN = 'https://cdn.jsdelivr.net/npm/';
-let leser = null;
-function leserHolen(){
-  return leser = leser || (async () => {
-    if (!window.Tesseract) await new Promise((ok, nein) => {
-      const s = document.createElement('script');
-      s.src = CDN + 'tesseract.js@6.0.1/dist/tesseract.min.js';
-      s.integrity = 'sha384-r1ru3tcf6FhnCFR4B7pIFG+BhFF9LlFtz/P1y4pblWn3AGs9y3lBx5SKLNf4+rED'; s.crossOrigin = 'anonymous';
-      s.onload = ok; s.onerror = () => { s.remove(); nein(new Error('laden')); };
-      document.head.append(s);
-    });
-    const w = await Tesseract.createWorker('deu', 1, {workerPath:CDN + 'tesseract.js@6.0.1/dist/worker.min.js', corePath:CDN + 'tesseract.js-core@6.1.2'});
-    await w.setParameters({tessedit_pageseg_mode:'3'});     // Seite mit mehreren Blöcken
-    return w;
-  })().catch(e => { leser = null; throw e; });
-}
-async function verkleinern(datei){
-  const bild = await createImageBitmap(datei, {imageOrientation:'from-image'});
-  const f = Math.min(1, 1600 / Math.max(bild.width, bild.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(bild.width * f); c.height = Math.round(bild.height * f);
-  c.getContext('2d').drawImage(bild, 0, 0, c.width, c.height);
-  bild.close();
-  return c;
-}
-// Ausschnitt unter einer Beschriftung bis zur nächsten (Maße in Schrifthöhen), doppelt so groß
-async function feldLesen(w, bild, oben, unten){
-  const x0 = Math.max(0, oben.x - oben.h * 2.5), y0 = oben.y + oben.h * 0.7;
-  const b = Math.min(bild.width - x0, oben.h * 16), h = unten.y - unten.h * 0.7 - y0;
-  if (b < 20 || h < 10) return '';
-  const c = document.createElement('canvas'); c.width = b * 2; c.height = h * 2;
-  const x = c.getContext('2d'); x.filter = 'grayscale(1) contrast(2)';
-  x.drawImage(bild, x0, y0, b, h, 0, 0, c.width, c.height);
-  await w.setParameters({tessedit_pageseg_mode:'7', tessedit_char_whitelist:'0123456789.,kg '});
-  try { return (await w.recognize(c)).data.text.trim(); }
-  finally { await w.setParameters({tessedit_pageseg_mode:'3', tessedit_char_whitelist:''}); }
-}
-// Überschrift nicht gefunden: halbe Größe, nach einzelnen Textstellen suchen
-async function artNochmal(w, bild){
-  const c = document.createElement('canvas'); c.width = bild.width / 2; c.height = bild.height / 2;
-  c.getContext('2d').drawImage(bild, 0, 0, c.width, c.height);
-  await w.setParameters({tessedit_pageseg_mode:'11'});
-  try {
-    const text = (await w.recognize(c)).data.text;
-    return MettLesen.lesen(text.split(/\s+/).map(t => ({t, x:0, y:0, h:1}))).art;
-  } finally { await w.setParameters({tessedit_pageseg_mode:'3'}); }
-}
-$('#mwFoto').onchange = async () => {
-  const datei = $('#mwFoto').files[0], f = form;
-  if (!datei || !f) return;
-  const info = $('#mwErkannt'), lauf = f.lauf = (f.lauf || 0) + 1;
-  const aktuell = () => form === f && f.lauf === lauf;
-  info.textContent = 'Aufkleber wird gelesen… (beim ersten Mal dauert es länger)';
-  $('#mwSpeichern').disabled = true;
-  try {
-    const [w, bild] = await Promise.all([leserHolen(), verkleinern(datei)]);
-    const {data} = await w.recognize(bild, {}, {blocks:true});
-    if (!aktuell()) return;
-    const woerter = (data.blocks || []).flatMap(b => b.paragraphs).flatMap(p => p.lines).flatMap(l => l.words)
-      .map(({text, bbox:r}) => ({t:text, x:(r.x0 + r.x1) / 2, y:(r.y0 + r.y1) / 2, h:r.y1 - r.y0}));
-    // Zweiter Durchgang: die beiden Handschrift-Felder vergrößert und nur auf Ziffern gelesen
-    const einzeln = {};
-    for (const [name, [oben, unten]] of Object.entries(MettLesen.felder(woerter)))
-      if (oben && unten) einzeln[name] = await feldLesen(w, bild, oben, unten);
-    if (!aktuell()) return;
-    const r = MettLesen.lesen(woerter, new Date(), einzeln);
-    if (!r.art) r.art = await artNochmal(w, bild);
-    if (!aktuell()) return;
-    // Nur Erkanntes übernehmen, aber nie Werte vom vorigen Foto stehen lassen
-    f.art = r.art; artZeigen();
-    $('#mwKg').value = r.kg ? String(r.kg).replace('.', ',') : '';
-    $('#mwDatum').value = r.datum || heute();
-    const fehlt = [r.art ? '' : 'Wildart', r.kg ? '' : 'kg', r.datum ? '' : 'Datum (steht auf heute)'].filter(Boolean);
-    info.textContent = fehlt.length ? `Nicht erkannt: ${fehlt.join(', ')}. Bitte ergänzen und alles prüfen.` : 'Bitte prüfen, dann speichern.';
-  } catch(e) {
-    console.warn('Aufkleber lesen', e);
-    if (aktuell()) info.textContent = 'Das Foto konnte nicht gelesen werden (beim ersten Mal ist Netz nötig). Bitte von Hand eintragen.';
-  } finally {
-    if (aktuell() || form !== f) $('#mwSpeichern').disabled = false;
-  }
 };
 
 /* ---------- Cloud-Abgleich: jeder sieht nur seine eigenen Einträge (RLS in der Datenbank) ---------- */
@@ -214,10 +137,10 @@ async function abgleich(){
 }
 
 /* ---------- Menü und Rechte ---------- */
-$('#bPlan').insertAdjacentHTML('afterend', '<button id="bMett" role="menuitem" hidden>Wurstfleisch-Lager <small>Admin</small></button>');
+$('#bPlan').insertAdjacentHTML('afterend', '<button id="bMett" role="menuitem" hidden>Wildbret-Lager <small>Admin</small></button>');
 const knopf = $('#bMett');
 const gate = () => { knopf.hidden = !D.admin; if (!D.admin) box.hidden = true; };
-knopf.onclick = () => { if (!D.admin) return; RW.showMenu(false); box.hidden = false; schliessen(); liste(); abgleich(); };
+knopf.onclick = () => { if (!D.admin) return; mehr = false; RW.showMenu(false); box.hidden = false; schliessen(); liste(); abgleich(); };
 async function rolle(){
   if (!sb || !D.user || !navigator.onLine) return;
   const id = D.user, me = await sb.from('mitglieder').select('rolle').eq('user_id', id).maybeSingle();

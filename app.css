@@ -258,9 +258,6 @@
   .kfld input{font:inherit;font-size:16px;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:12px;
     padding:11px 12px;-webkit-user-select:text;user-select:text}
   .kmeta{margin-top:12px;font-size:13px;color:var(--muted)}
-  #mwFotoBox{display:flex;align-items:center;justify-content:center}
-  #mwFotoBox[hidden]{display:none}
-  .vh{position:absolute;width:1px;height:1px;opacity:0}
   #mwGesamt{font:700 34px/1.1 var(--tf);margin:2px 0 8px}
   .kitem .mwweg{align-self:flex-start;min-height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none;font-size:13px;cursor:pointer}
   .kitem .mwweg.armed{background:var(--danger);color:#fff}

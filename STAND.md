@@ -1,6 +1,10 @@
-# Stand der Jagd-App (01.01.2027, Version 1.82)
+# Stand der Jagd-App (01.01.2027, Version 1.83)
 
 ## Letzter Schritt
+1.83 (01.01.): Wildbret-Lager (vorher Wurstfleisch-Lager, nur Admin): Aufkleber-Erkennung wieder entfernt, Ente und Gans
+hinter „⋯“. Am Handy noch nicht ausprobiert.
+
+Davor:
 1.82 (01.01.): Rezepte mit Mengenrechner unter Ausrüstung (nur Admin). Die Rezepte liegen nur in der Datenbank
 (Tabelle `rezepte`, nur für den Admin lesbar), nicht im Code. Am Handy noch nicht ausprobiert.
 
@@ -38,6 +42,7 @@ Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), ei
 dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobiert.
 
 ## Erledigt
+- 1.83 (01.01.): Wildbret-Lager: Ente und Gans, Aufkleber-Erkennung entfernt (Admin)
 - 1.82 (01.01.): Rezepte mit Mengenrechner (Admin)
 - 1.81 (01.01.): Wurstfleisch-Lager: Wildart-Filter, drei Verwendungen (Admin)
 - 1.80 (01.01.): Mettwurst-Lager mit Aufkleber-Erkennung (Admin)
@@ -93,13 +98,14 @@ Reihenfolge noch nicht festgelegt.
 - Einschießen: Klick-Rechner, Scheibe, Flugbahn, Trefferfoto (Admin)
 - Hundeausbildung, gelegte Fährten für alle Mitglieder des Reviers
 - Revierbuch: Sichtungen und Notizen mit Ort, Wind und Temperatur, auch offline
-- Wurstfleisch-Lager mit Aufkleber-Erkennung (Admin)
+- Wildbret-Lager: eingefrorenes Wildbret je Wildart und Verwendung (Admin)
 - Rezepte mit Mengenrechner (Admin)
 - Private Ansitzplanung (nur freigeschaltetes Konto)
 
 ## Ideen / später
 
 ## Verworfen
+- 01.01.: Aufkleber per Foto auslesen (bringt im Gebrauch nichts)
 - 27.12.: Schutz vor geleakten Passwörtern bei Supabase (kostenpflichtig, alles bleibt kostenlos)
 - 27.12.: Windrichtungs-Sensor im Revier (zu teuer)
 
