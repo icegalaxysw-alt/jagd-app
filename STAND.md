@@ -105,7 +105,7 @@ dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobier
 
 ## Als Nächstes
 Reihenfolge noch nicht festgelegt.
-- Wildkamera-Aufräumen scharf schalten (`--loeschen` in `wildart-erkennung.yml`), nach Ansicht des Testlaufs.
+- Wildkamera-Aufräumen: seit 01.01. scharf; ersten Lauf mit tatsächlich gelöschten Bildern ansehen.
 - Munition: fehlende Sorten ergänzen, RWS zuerst.
 
 ## Was die App kann

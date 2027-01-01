@@ -37,9 +37,9 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-      # Alte Bilder und erledigte Mails. Ohne "--loeschen" wird nur gezaehlt.
+      # Alte Bilder und erledigte Mails werden endgueltig geloescht. Ohne "--loeschen" wird nur gezaehlt.
       - if: ${{ !cancelled() }}
-        run: python wildkamera-ki/aufraeumen.py
+        run: python wildkamera-ki/aufraeumen.py --loeschen
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
