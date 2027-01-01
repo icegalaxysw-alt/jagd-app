@@ -1,6 +1,10 @@
-# Stand der Jagd-App (01.01.2027, Version 1.83)
+# Stand der Jagd-App (01.01.2027, Version 1.84)
 
 ## Letzter Schritt
+1.84 (01.01.): Rezepte: Knopf „Als PDF teilen“ mit den gerechneten Mengen und Kästchen zum Abhaken
+(`rezepte-pdf.js`, ohne Netz). Am Handy noch nicht ausprobiert.
+
+Davor:
 1.83 (01.01.): Wildbret-Lager (vorher Wurstfleisch-Lager, nur Admin): Aufkleber-Erkennung wieder entfernt, Ente und Gans
 hinter „⋯“. Am Handy noch nicht ausprobiert.
 
@@ -42,6 +46,7 @@ Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), ei
 dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobiert.
 
 ## Erledigt
+- 1.84 (01.01.): Rezepte als PDF teilen (Admin)
 - 1.83 (01.01.): Wildbret-Lager: Ente und Gans, Aufkleber-Erkennung entfernt (Admin)
 - 1.82 (01.01.): Rezepte mit Mengenrechner (Admin)
 - 1.81 (01.01.): Wurstfleisch-Lager: Wildart-Filter, drei Verwendungen (Admin)

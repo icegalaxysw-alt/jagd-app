@@ -72,6 +72,7 @@ function blatt(id){
     ${o.length > 1 ? `<label class="kfld">Gerechnet nach<select id="rzOpt">${o.map(x => `<option value="${x.key}" ${x.key === w.opt ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>` : ''}
     <label class="kfld"><span id="rzWas"></span><input id="rzKg" inputmode="decimal" autocomplete="off" value="${esc(w.kg || zahl(o[0].g / 1000, 3))}"></label>
     <div class="kmeta" id="rzSumme" aria-live="polite"></div>
+    <button type="button" class="kgo" id="rzPdf">Als PDF teilen</button>
     <div id="rzGruppen"></div>
     ${r.box ? `<div class="rz-info"><b>${esc(r.box.t)}</b> ${esc(r.box.text)}</div>` : ''}
     <div class="klbl">Außerdem</div><ul>${r.ausserdem.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
@@ -82,24 +83,63 @@ function blatt(id){
   box.querySelector('.sh').scrollTop = 0;
 }
 
-function rechnen(){
-  const r = rezept();
-  if (!r) return;
+// Alle gerechneten Angaben für das offene Rezept: Grundlage für Anzeige und PDF
+function stand(r){
   const w = D.wahl[r.id] || {};
   const art = r.arten.includes(w.art) ? w.art : r.arten[0];
   const ersetze = s => ARTWORT[art] ? String(s).replace(/Wildfleisch/g, ARTWORT[art]) : s;
   const o = optionen(r), opt = o.find(x => x.key === w.opt) || o[0];
-  $('#rzArten').innerHTML = r.arten.map(a => `<button type="button" data-art="${esc(a)}" class="${a === art ? 'on' : ''}" aria-pressed="${a === art}">${esc(a)}</button>`).join('');
-  $('#rzWas').textContent = `Wie viel hast du? (${ersetze(opt.label)}, kg)`;
   const kg = parseFloat($('#rzKg').value.replace(',', '.'));
   const ok = isFinite(kg) && kg > 0;
   const f = ok ? kg * 1000 / opt.g : 0, gesamt = r.gesamtKg * f;
-  $('#rzSumme').textContent = ok ? `${r.basis} im Buch · Gewürze gerechnet auf ${zahl(gesamt, 3)} kg (Buch ×${zahl(f, 2)})` : 'Bitte eine Zahl eingeben, z. B. 8,5';
-  $('#rzGruppen').innerHTML = r.gruppen.map(g => `<div class="klbl">${esc(g.t)}</div><table>${g.items.map(it => {
+  const gruppen = r.gruppen.map(g => ({t:g.t, zeilen:g.items.map(it => {
     const m = menge(it, g.proKg ? gesamt : f);
-    const notiz = [it.note, it.text, g.proKg && it.text === undefined ? menge(it, 1) + ' je kg' : ''].filter(Boolean).map(esc).join(' · ');
-    return `<tr><td>${esc(it.w ? ersetze(it.name) : it.name)}${notiz ? `<small>${notiz}</small>` : ''}</td><td>${m === null ? '' : ok ? esc(m) : '–'}</td></tr>`;
-  }).join('')}</table>`).join('');
+    return {name:it.w ? ersetze(it.name) : it.name, menge:m === null ? '' : ok ? m : '–',
+      notiz:[it.note, it.text, g.proKg && it.text === undefined ? menge(it, 1) + ' je kg' : ''].filter(Boolean).join(' · ')};
+  })}));
+  return {art, label:ersetze(opt.label), kg, ok, f, gesamt, gruppen};
+}
+
+function rechnen(){
+  const r = rezept();
+  if (!r) return;
+  const x = stand(r);
+  $('#rzArten').innerHTML = r.arten.map(a => `<button type="button" data-art="${esc(a)}" class="${a === x.art ? 'on' : ''}" aria-pressed="${a === x.art}">${esc(a)}</button>`).join('');
+  $('#rzWas').textContent = `Wie viel hast du? (${x.label}, kg)`;
+  $('#rzSumme').textContent = x.ok ? `${r.basis} im Buch · Gewürze gerechnet auf ${zahl(x.gesamt, 3)} kg (Buch ×${zahl(x.f, 2)})` : 'Bitte eine Zahl eingeben, z. B. 8,5';
+  $('#rzPdf').disabled = !x.ok;
+  $('#rzGruppen').innerHTML = x.gruppen.map(g => `<div class="klbl">${esc(g.t)}</div><table>${g.zeilen.map(z =>
+    `<tr><td>${esc(z.name)}${z.notiz ? `<small>${esc(z.notiz)}</small>` : ''}</td><td>${esc(z.menge)}</td></tr>`).join('')}</table>`).join('');
+}
+
+/* ---------- PDF mit den gerechneten Mengen teilen oder speichern ---------- */
+const stift = document.createElement('canvas').getContext('2d');
+const messen = (t, groesse, fett) => { stift.font = `${fett ? 'bold ' : ''}${groesse}px Helvetica, Arial, sans-serif`; return stift.measureText(t).width; };
+function pdfBloecke(r){
+  const x = stand(r);
+  return [{t:'titel', s:r.name + (r.sub ? ' ' + r.sub : '')},
+    {t:'text', s:`${x.art} · ${zahl(x.kg, 3)} kg ${x.label} · erstellt am ${new Date().toLocaleDateString('de-DE', {day:'2-digit', month:'2-digit', year:'numeric'})}`},
+    {t:'klein', s:[r.meta, `Gewürze gerechnet auf ${zahl(x.gesamt, 3)} kg Gesamtmasse`].filter(Boolean).join(' · ')},
+    ...x.gruppen.flatMap(g => [{t:'ueber', s:g.t}, ...g.zeilen.map(z => ({t:'zutat', s:z.name, menge:z.menge, notiz:z.notiz}))]),
+    ...(r.box ? [{t:'ueber', s:r.box.t}, {t:'text', s:r.box.text}] : []),
+    {t:'ueber', s:'Außerdem'}, ...r.ausserdem.map(a => ({t:'punkt', marke:'•', s:a})),
+    {t:'ueber', s:'Zubereitung'}, ...r.schritte.map((s, i) => ({t:'punkt', marke:i + 1 + '.', s})),
+    ...(r.nachtrag || []).map(s => ({t:'text', s})),
+    {t:'klein', s:`Quelle: ${r.kat}, S. ${r.seite}`}];
+}
+async function teilen(){
+  const r = rezept();
+  if (!r || !stand(r).ok) return;
+  if (!window.RezeptPdf) return toast('PDF nicht verfügbar, bitte App neu laden.');
+  const datei = new File([RezeptPdf.bauen(pdfBloecke(r), messen)],
+    `${r.name} ${zahl(stand(r).kg, 3)} kg.pdf`.replace(/[\\/:*?"<>|]/g, '-'), {type:'application/pdf'});
+  if (navigator.canShare && navigator.canShare({files:[datei]})) {
+    try { await navigator.share({files:[datei]}); return; }
+    catch(e) { if (e.name === 'AbortError') return; console.warn('PDF teilen', e); }
+  }
+  const a = document.createElement('a');     // ohne Teilen-Menü: herunterladen
+  a.href = URL.createObjectURL(datei); a.download = datei.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 function waehlen(teil){ D.wahl[offen] = {...D.wahl[offen], ...teil}; merken(); rechnen(); }
 
@@ -110,6 +150,7 @@ box.addEventListener('click', e => {
   if (!b) return;
   if (b.dataset.id) blatt(b.dataset.id);
   else if (b.id === 'rzZurueck') liste();
+  else if (b.id === 'rzPdf') teilen();
   else if (b.dataset.art) waehlen({art:b.dataset.art});
 });
 box.addEventListener('input', e => { if (e.target.id === 'rzKg') waehlen({kg:e.target.value}); });
