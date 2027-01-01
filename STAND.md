@@ -1,6 +1,10 @@
-# Stand der Jagd-App (01.01.2027, Version 1.80)
+# Stand der Jagd-App (01.01.2027, Version 1.81)
 
 ## Letzter Schritt
+1.81 (01.01.): Wurstfleisch-Lager (vorher Mettwurst-Lager, nur Admin): Filter nach Wildart, Verwendung Mettwurst,
+Bratwurst oder Pfefferbeißer, am Eintrag umstellbar. Ältere Einträge zählen als Mettwurst.
+
+Davor:
 1.80 (01.01.): Mettwurst-Lager (nur Admin): kg je Wildart, Einfrieren und Entnehmen, Aufkleber mit der Kamera lesen
 (`mettwurst.js`, `mettwurst-lesen.js`, Test `mettwurst-test.js`; Tabelle `mettwurst`, nur eigene Zeilen).
 Mit nachgeahmter Handschrift getestet, am Handy mit echten Aufklebern noch nicht.
@@ -30,6 +34,7 @@ Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), ei
 dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobiert.
 
 ## Erledigt
+- 1.81 (01.01.): Wurstfleisch-Lager: Wildart-Filter, drei Verwendungen (Admin)
 - 1.80 (01.01.): Mettwurst-Lager mit Aufkleber-Erkennung (Admin)
 - 1.78 (30.12.): Hundeausbildung: Fährten im Revier gemeinsam nacharbeiten
 - 27./28.12.: Absicherungen (feste Paketversionen, Kamerafotos je Revier, Rechte, Passwortregeln, alte Edge Function entfernt)
@@ -83,7 +88,7 @@ Reihenfolge noch nicht festgelegt.
 - Einschießen: Klick-Rechner, Scheibe, Flugbahn, Trefferfoto (Admin)
 - Hundeausbildung, gelegte Fährten für alle Mitglieder des Reviers
 - Revierbuch: Sichtungen und Notizen mit Ort, Wind und Temperatur, auch offline
-- Mettwurst-Lager mit Aufkleber-Erkennung (Admin)
+- Wurstfleisch-Lager mit Aufkleber-Erkennung (Admin)
 - Private Ansitzplanung (nur freigeschaltetes Konto)
 
 ## Ideen / später

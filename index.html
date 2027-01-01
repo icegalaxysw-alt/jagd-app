@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css" integrity="sha384-nfYqa/3Xh7kCl9/bO8fCcmqGuhuVWAle+CQgdE/LdgaQiO6fSkKh8C0fLdCVrrQJ" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=80">
+<link rel="stylesheet" href="app.css?v=81">
 </head>
 <body>
 <div id="map"></div>
@@ -155,9 +155,11 @@
 </div>
 <div id="mett" class="ov" hidden>
   <div class="sh">
-    <div class="sh-head"><h2>Mettwurst-Lager</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
+    <div class="sh-head"><h2>Wurstfleisch-Lager</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
+    <div class="chips" id="mwFilter" role="group" aria-label="Nach Wildart filtern"></div>
     <div class="klbl">Gesamtlager</div>
     <div id="mwGesamt"></div>
+    <div id="mwZwecke" class="kmeta"></div>
     <div id="mwArten"></div>
     <div id="mwWahl"><button class="kgo" id="mwPlus" type="button">+ Eingefroren</button><button class="kgo alt" id="mwMinus" type="button">− Entnommen</button></div>
     <div id="mwForm" hidden>
@@ -165,6 +167,7 @@
       <label class="kgo alt" id="mwFotoBox">📷 Aufkleber fotografieren<input type="file" id="mwFoto" accept="image/*" capture="environment" class="vh"></label>
       <div class="kmeta" id="mwErkannt" aria-live="polite"></div>
       <div class="klbl">Wildart</div><div class="chips" id="mwArt"></div>
+      <div class="klbl">Wofür</div><div class="chips" id="mwZweck"></div>
       <label class="kfld">Gewicht in kg<input id="mwKg" inputmode="decimal" autocomplete="off" placeholder="z. B. 1,5"></label>
       <label class="kfld">Datum<input id="mwDatum" type="date"></label>
       <button class="kgo" id="mwSpeichern" type="button">Speichern</button>
@@ -240,27 +243,27 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.js" integrity="sha384-7CTDkMmRSjHvjl8ftuwzLq/ogrEnsuNoi3825eH06KuMNWWwcfaNIHol5+I3EAzO" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
-<script src="basis.js?v=80"></script>
-<script src="karte.js?v=80"></script>
-<script src="wetter.js?v=80"></script>
-<script src="werkzeuge.js?v=80"></script>
-<script src="strecke.js?v=80"></script>
-<script src="kirr.js?v=80"></script>
-<script src="app.js?v=80"></script>
-<script src="aufgaben.js?v=80"></script>
-<script src="drueckjagd.js?v=80"></script>
-<script src="wildkamera.js?v=80"></script>
-<script src="jagdplan.js?v=80"></script>
-<script src="jagdzeiten.js?v=80"></script>
-<script src="waffen.js?v=80"></script>
-<script src="einschiessen-rechnen.js?v=80"></script>
-<script src="einschiessen-foto.js?v=80"></script>
-<script src="einschiessen.js?v=80"></script>
-<script src="ansitz.js?v=80"></script>
-<script src="hunde.js?v=80"></script>
-<script src="uebungen.js?v=80"></script>
-<script src="revierbuch.js?v=80"></script>
-<script src="mettwurst-lesen.js?v=80"></script>
-<script src="mettwurst.js?v=80"></script>
+<script src="basis.js?v=81"></script>
+<script src="karte.js?v=81"></script>
+<script src="wetter.js?v=81"></script>
+<script src="werkzeuge.js?v=81"></script>
+<script src="strecke.js?v=81"></script>
+<script src="kirr.js?v=81"></script>
+<script src="app.js?v=81"></script>
+<script src="aufgaben.js?v=81"></script>
+<script src="drueckjagd.js?v=81"></script>
+<script src="wildkamera.js?v=81"></script>
+<script src="jagdplan.js?v=81"></script>
+<script src="jagdzeiten.js?v=81"></script>
+<script src="waffen.js?v=81"></script>
+<script src="einschiessen-rechnen.js?v=81"></script>
+<script src="einschiessen-foto.js?v=81"></script>
+<script src="einschiessen.js?v=81"></script>
+<script src="ansitz.js?v=81"></script>
+<script src="hunde.js?v=81"></script>
+<script src="uebungen.js?v=81"></script>
+<script src="revierbuch.js?v=81"></script>
+<script src="mettwurst-lesen.js?v=81"></script>
+<script src="mettwurst.js?v=81"></script>
 </body>
 </html>

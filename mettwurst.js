@@ -1,10 +1,13 @@
 'use strict';
-/* ---------- Mettwurst-Lager: eingefrorenes Wildfleisch in kg je Wildart (nur Admin) ---------- */
+/* ---------- Wurstfleisch-Lager: eingefrorenes Wildfleisch in kg je Wildart und Verwendung (nur Admin) ---------- */
 (() => {
 const {esc, armButton, toast, newId} = RW;
 const MKEY = 'mettwurst.v1';
 const ARTEN_M = [['reh', 'Reh'], ['sau', 'Schwarzwild'], ['dam', 'Damwild'], ['rot', 'Rotwild']];
-const artName = id => (ARTEN_M.find(a => a[0] === id) || [0, id])[1];
+const ZWECKE = [['mett', 'Mettwurst'], ['brat', 'Bratwurst'], ['pfeff', 'Pfefferbeißer']];
+const name = (liste, id) => (liste.find(a => a[0] === id) || [0, id])[1];
+const artName = id => name(ARTEN_M, id);
+const zweckVon = e => e.z || 'mett';    // ältere Einträge waren alle für Mettwurst
 const leer = () => ({user:null, admin:false, liste:{}, queue:{}});
 let D = leer();
 try { D = Object.assign(D, JSON.parse(localStorage.getItem(MKEY))); } catch(e) {}
@@ -19,37 +22,53 @@ const tagText = d => d.split('-').reverse().join('.');
 const heute = () => new Date().toLocaleDateString('sv-SE');
 const eintraege = () => Object.values(D.liste).filter(e => !e.deleted);
 // Gerechnet wird in ganzen Gramm, Entnahmen sind negativ
-const bestand = art => eintraege().filter(e => !art || e.art === art).reduce((s, e) => s + e.g, 0);
+const bestand = (art, z) => eintraege().filter(e => (!art || e.art === art) && (!z || zweckVon(e) === z)).reduce((s, e) => s + e.g, 0);
+const jeZweck = art => ZWECKE.map(z => `${z[1]}: ${kgText(bestand(art, z[0]))}`).join(' · ');
+const knoepfe = (werte, an) => werte.map(a => `<button type="button" data-v="${a[0]}" class="${an === a[0] ? 'on' : ''}" aria-pressed="${an === a[0]}">${a[1]}</button>`).join('');
+let filter = '';                  // Wildart, '' = alle
 
 const box = $('#mett');
-let form = null;                  // {raus, art}
+let form = null;                  // {raus, art, z}
 function lager(){
-  $('#mwGesamt').textContent = kgText(bestand());
-  $('#mwArten').innerHTML = ARTEN_M.map(a => `<div><span>${a[1]}</span><b>${kgText(bestand(a[0]))}</b></div>`).join('');
+  $('#mwFilter').innerHTML = knoepfe([['', 'Alle'], ...ARTEN_M], filter);
+  $('#mwGesamt').textContent = kgText(bestand(filter));
+  $('#mwZwecke').textContent = jeZweck(filter);
+  $('#mwArten').innerHTML = filter ? '' : ARTEN_M.map(a => `<div><span>${a[1]}<small>${jeZweck(a[0])}</small></span><b>${kgText(bestand(a[0]))}</b></div>`).join('');
 }
 function liste(){
   lager();
   const l = $('#mwListe'); l.textContent = '';
-  const alle = eintraege().sort((a, b) => b.datum.localeCompare(a.datum) || b.upd - a.upd);
+  const alle = eintraege().filter(e => !filter || e.art === filter).sort((a, b) => b.datum.localeCompare(a.datum) || b.upd - a.upd);
   if (!alle.length) l.innerHTML = '<p class="kmeta">Noch kein Eintrag.</p>';
   for (const e of alle) {
     const el = document.createElement('div'); el.className = 'kitem';
-    el.innerHTML = `<div class="i"><b>${esc(artName(e.art))} ${e.g > 0 ? '+' : '−'} ${kgText(Math.abs(e.g))}</b>${tagText(e.datum)} · ${e.g > 0 ? 'eingefroren' : 'entnommen'}<div class="acts"></div></div>`;
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Löschen';
+    el.innerHTML = `<div class="i"><b>${esc(artName(e.art))} ${e.g > 0 ? '+' : '−'} ${kgText(Math.abs(e.g))}</b>${tagText(e.datum)} · ${e.g > 0 ? 'eingefroren' : 'entnommen'}<div class="acts">${knoepfe(ZWECKE, zweckVon(e))}</div></div>`;
+    el.querySelector('.acts').onclick = ev => { const k = ev.target.closest('button'); if (k) umstellen(e, k.dataset.v); };
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mwweg'; b.textContent = 'Löschen';
     armButton(b, 'Wirklich löschen?', () => { ablegen({id:e.id, datum:e.datum, upd:e.upd, deleted:true}); liste(); abgleich(); });
-    el.querySelector('.acts').append(b);
+    el.append(b);
     l.append(el);
   }
   const n = Object.keys(D.queue).length;
   $('#mwStand').textContent = n ? `${n} noch nicht in der Cloud.` : '';
 }
 
+// Verwendung eines Eintrags ändern, ohne dass ein Bestand ins Minus gerät
+function umstellen(e, z){
+  const alt = zweckVon(e);
+  if (z === alt) return;
+  if (bestand(e.art, alt) - e.g < 0 || bestand(e.art, z) + e.g < 0) return toast('Nicht möglich: Davon ist schon etwas entnommen.');
+  if (!ablegen({...e, z})) return;
+  liste(); abgleich();
+}
+
 /* ---------- Buchen ---------- */
 function artZeigen(){
-  $('#mwArt').innerHTML = ARTEN_M.map(a => `<button type="button" data-v="${a[0]}" class="${form.art === a[0] ? 'on' : ''}" aria-pressed="${form.art === a[0]}">${a[1]}</button>`).join('');
+  $('#mwArt').innerHTML = knoepfe(ARTEN_M, form.art);
+  $('#mwZweck').innerHTML = knoepfe(ZWECKE, form.z);
 }
 function oeffnen(raus){
-  form = {raus, art:null};
+  form = {raus, art:filter || null, z:null};
   $('#mwForm').hidden = false; $('#mwWahl').hidden = true;
   $('#mwTitel').textContent = raus ? 'Entnehmen' : 'Einfrieren';
   $('#mwFotoBox').hidden = raus; $('#mwFoto').value = ''; $('#mwErkannt').textContent = '';
@@ -61,14 +80,18 @@ $('#mwPlus').onclick = () => oeffnen(false);
 $('#mwMinus').onclick = () => oeffnen(true);
 $('#mwAbbrechen').onclick = schliessen;
 $('#mwArt').onclick = e => { const b = e.target.closest('button'); if (b) { form.art = b.dataset.v; artZeigen(); } };
+$('#mwZweck').onclick = e => { const b = e.target.closest('button'); if (b) { form.z = b.dataset.v; artZeigen(); } };
+$('#mwFilter').onclick = e => { const b = e.target.closest('button'); if (b) { filter = b.dataset.v; liste(); } };
 $('#mwSpeichern').onclick = () => {
   if (!form.art) return toast('Bitte die Wildart antippen.');
+  if (!form.z) return toast('Bitte Mettwurst, Bratwurst oder Pfefferbeißer antippen.');
   const g = Math.round(parseFloat($('#mwKg').value.replace(',', '.')) * 1000);
   if (!(g > 0 && g <= 500000)) return toast('Bitte die kg eintragen.');
   const datum = $('#mwDatum').value;
   if (!datum) return toast('Bitte das Datum eintragen.');
-  if (form.raus && g > bestand(form.art)) return toast(`${artName(form.art)}: nur ${kgText(bestand(form.art))} im Lager.`);
-  if (!ablegen({id:newId(), datum, art:form.art, g:form.raus ? -g : g, upd:0})) return;
+  const da = bestand(form.art, form.z);
+  if (form.raus && g > da) return toast(`${artName(form.art)} für ${name(ZWECKE, form.z)}: nur ${kgText(da)} im Lager.`);
+  if (!ablegen({id:newId(), datum, art:form.art, z:form.z, g:form.raus ? -g : g, upd:0})) return;
   toast('Gespeichert.'); schliessen(); liste(); abgleich();
 };
 
@@ -191,7 +214,7 @@ async function abgleich(){
 }
 
 /* ---------- Menü und Rechte ---------- */
-$('#bPlan').insertAdjacentHTML('afterend', '<button id="bMett" role="menuitem" hidden>Mettwurst-Lager <small>Admin</small></button>');
+$('#bPlan').insertAdjacentHTML('afterend', '<button id="bMett" role="menuitem" hidden>Wurstfleisch-Lager <small>Admin</small></button>');
 const knopf = $('#bMett');
 const gate = () => { knopf.hidden = !D.admin; if (!D.admin) box.hidden = true; };
 knopf.onclick = () => { if (!D.admin) return; RW.showMenu(false); box.hidden = false; schliessen(); liste(); abgleich(); };
