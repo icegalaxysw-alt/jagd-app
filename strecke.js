@@ -202,6 +202,20 @@ function shareKill(k){
 }
 
 let kForm = null;
+// Feld "Datum und Uhrzeit": Ortszeit im Format des Eingabefelds
+const kZeitText = ts => new Date(ts).toLocaleString('sv-SE').slice(0, 16).replace(' ', 'T');
+function kZeitSetzen(){ const f = $('#kZeit'); f.value = kZeitText(kForm.ts); f.max = kZeitText(Date.now()); }
+// Zeitpunkt aus dem Feld; null = leer, vor 2000 oder in der Zukunft. Unverändert bleibt er sekundengenau.
+function kZeitLesen(){
+  const v = $('#kZeit').value;
+  if (v === kZeitText(kForm.ts)) return kForm.ts;
+  const ts = new Date(v).getTime();
+  return ts >= Date.parse('2000-01-01') && ts <= Date.now() ? ts : null;
+}
+function kZeitOk(){
+  if (kZeitLesen() !== null) return true;
+  toast('Bitte ein Datum eingeben, das nicht in der Zukunft liegt.', 3500); return false;
+}
 function kRender(){
   if (window.RW && RW.kasseForm) RW.kasseForm(kForm);
   $('#kArt').innerHTML = ARTEN.map(a => `<button type="button" data-v="${a[0]}" class="${kForm.art === a[0] ? 'on' : ''}">${a[1]}</button>`).join('');
@@ -209,10 +223,9 @@ function kRender(){
   $('#kSave').disabled = $('#kLater').disabled = !kForm.art;   // Geschlecht und Gewicht sind freiwillig
   $('#kSonstBox').hidden = kForm.art !== 'sonst';
   $('#kFalleBox').hidden = !FALLE_ARTEN.includes(kForm.art);
-  const t = new Date(kForm.ts).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
   const where = kForm.lat == null ? (kForm.locating ? 'Position wird ermittelt…' : 'ohne Position')
     : [kForm.revier || 'außerhalb der Reviere', kForm.sitz ? `nächster Sitz ${kForm.sitz}${kForm.sitzM ? ` (${kForm.sitzM} m)` : ''}` : ''].filter(Boolean).join(' · ');
-  $('#kMeta').textContent = `${t} Uhr · ${where}`;
+  $('#kMeta').textContent = where;
 }
 function kSetPos(lat, lng, fromMap){
   const p = {lat, lng}, ns = nearestStand(p);
@@ -263,7 +276,7 @@ $('#bKill').onclick = () => {
   kForm = {ts: Date.now(), art:'', sex:'', photo:null, lat:null, lng:null, locating:true};
   $('#kPhotoBox').classList.remove('has'); $('#kImg').removeAttribute('src'); $('#kKg').value = '';
   $('#kSonst').value = ''; $('#kFalle').checked = false; $('#kSave').textContent = 'Speichern & teilen'; $('#kLater').hidden = false;
-  kRender(); openOv('#kill', true);
+  kZeitSetzen(); kRender(); openOv('#kill', true);
   const sel = selStand();
   if (!navigator.geolocation) { if (sel) kSetPos(sel.lat, sel.lng); else { kForm.locating = false; kRender(); } return; }
   navigator.geolocation.getCurrentPosition(
@@ -283,7 +296,7 @@ $('#kPhoto').onchange = async () => {
 };
 function kBuild(){
   const kg = parseFloat($('#kKg').value.replace(',', '.'));
-  return {id:kForm.id || newId(), ts:kForm.ts, art:kForm.art, sex:kForm.sex, kg: isFinite(kg) && kg > 0 ? kg : null,
+  return {id:kForm.id || newId(), ts:kZeitLesen() ?? kForm.ts, art:kForm.art, sex:kForm.sex, kg: isFinite(kg) && kg > 0 ? kg : null,
     sonst: kForm.art === 'sonst' ? $('#kSonst').value.trim().slice(0, 40) : '',
     falle: FALLE_ARTEN.includes(kForm.art) && $('#kFalle').checked,
     lat:kForm.lat, lng:kForm.lng, revier:kForm.revier || '', sitz:kForm.sitz || '', photo:kForm.photo, foto:kForm.foto || null, geteilt: !!kForm.geteilt};
@@ -301,12 +314,14 @@ function kFertig(f){
   if (!$('#strecke').hidden) renderStrecke();
 }
 $('#kSave').onclick = () => {
+  if (!kZeitOk()) return;
   const shared = shareKill(kBuild());   // zuerst teilen (Tipp-Ereignis), dann speichern
   const {f, gut} = kSichern('Abschuss gespeichert.');
   Promise.all([gut, shared.catch(() => {})]).then(([ok]) => { if (ok) kFertig(f); });
 };
 // Nur speichern: Entwurf auf diesem Gerät, später in der Strecke ergänzen und teilen
 $('#kLater').onclick = () => {
+  if (!kZeitOk()) return;
   const {f, gut} = kSichern('Gespeichert – später in der Strecke ergänzen und teilen.', 3500);
   gut.then(ok => { if (ok) kFertig(f); });
 };
@@ -317,7 +332,7 @@ function kEdit(k){
   else { $('#kImg').removeAttribute('src'); $('#kPhotoBox').classList.remove('has'); }
   $('#kKg').value = k.kg ? String(k.kg).replace('.', ',') : ''; $('#kSonst').value = k.sonst || ''; $('#kFalle').checked = !!k.falle;
   $('#kSave').textContent = 'Speichern & teilen'; $('#kLater').hidden = false;
-  kRender(); openOv('#kill', true);
+  kZeitSetzen(); kRender(); openOv('#kill', true);
 }
 
 let sUrls = [], sItems = [];
