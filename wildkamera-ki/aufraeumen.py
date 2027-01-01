@@ -14,9 +14,9 @@ from datetime import datetime, timedelta, timezone
 
 BUCKET = "kamera-fotos"
 ERLEDIGT = "Verarbeitet"   # wie in foto_einlass.py
-MAIL_TAGE = 30
-ANDERE_TAGE = 90
-FRISTEN = {"Fehlauslöser": 7, "Mensch": 14}   # alle anderen Wildarten: ANDERE_TAGE
+MAIL_TAGE = 2
+ANDERE_TAGE = 14
+FRISTEN = {"Fehlauslöser": 2, "Mensch": 2}   # alle anderen Wildarten: ANDERE_TAGE
 MONATE = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
