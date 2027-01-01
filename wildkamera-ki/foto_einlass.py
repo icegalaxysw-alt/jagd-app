@@ -26,7 +26,8 @@ from zoneinfo import ZoneInfo
 BUCKET = "kamera-fotos"
 REVIER = "isenbuettel"
 ABSENDER = "picture@secacam.email"
-# Weitergeleitete Mails tragen einen anderen Absender, behalten aber den Betreff ("FW: New Photo").
+# Weitergeleitete Mails tragen einen anderen Absender, behalten aber den Betreff ("FW: New Photo"). Sie gelten
+# nur, wenn von diesem Absender schon Fotos in der App sind. Andere bleiben ungelesen im Posteingang liegen.
 BETREFF = "new photo"
 ERLEDIGT = "Verarbeitet"
 MAX_BYTES = 15_000_000
@@ -193,6 +194,24 @@ def senden(pfad, daten, typ, extra):
         pass
 
 
+def absender_bekannt(adresse, gemerkt):
+    """Secacam selbst oder eine Adresse, von der schon Fotos gespeichert sind."""
+    if adresse == ABSENDER:
+        return True
+    if not adresse:
+        return False
+    if adresse not in gemerkt:
+        key = os.environ["SUPABASE_SERVICE_KEY"]
+        abfrage = urllib.parse.urlencode({"select": "id", "rohdaten->>von": "eq." + adresse, "limit": 1})
+        req = urllib.request.Request(
+            os.environ["SUPABASE_URL"].rstrip("/") + "/rest/v1/kamera_fotos?" + abfrage,
+            headers={"apikey": key, "Authorization": f"Bearer {key}"},
+        )
+        with urllib.request.urlopen(req, timeout=60) as antwort:
+            gemerkt[adresse] = bool(json.loads(antwort.read()))
+    return gemerkt[adresse]
+
+
 def foto_speichern(mail, typ, daten):
     # Feste Kennung je Foto: Auch wenn es zweimal ankommt, wird es nur einmal angelegt.
     foto_id = str(uuid.uuid5(uuid.NAMESPACE_URL, hashlib.sha256(daten).hexdigest()))
@@ -248,7 +267,8 @@ def main():
         print("Postfach noch nicht eingerichtet, uebersprungen.")
         return
 
-    gespeichert = fraglich = uebersprungen = ohne_foto = fehler = 0
+    gespeichert = fraglich = uebersprungen = unbekannt = ohne_foto = fehler = 0
+    gemerkt = {}
     with imaplib.IMAP4_SSL(host, timeout=60) as imap:
         imap.login(nutzer, passwort)
         imap.select("INBOX")
@@ -260,6 +280,9 @@ def main():
                 von_kamera = mail["von"] == ABSENDER or BETREFF in mail["betreff"].lower()
                 if not von_kamera:
                     uebersprungen += 1  # bleibt im Posteingang liegen
+                    continue
+                if not absender_bekannt(mail["von"], gemerkt):
+                    unbekannt += 1  # bleibt ebenfalls liegen
                     continue
                 fotos = mail["fotos"] or [bild_laden(link) for link in mail["links"]]
                 if not fotos:
@@ -277,7 +300,7 @@ def main():
 
     print(
         f"{gespeichert} Fotos gespeichert (davon {fraglich} mit fraglicher Zeit), "
-        f"{uebersprungen} andere Mails, {ohne_foto} Kamera-Mails ohne Foto, {fehler} Fehler."
+        f"{uebersprungen} andere Mails, {unbekannt} von unbekannten Absendern, {ohne_foto} Kamera-Mails ohne Foto, {fehler} Fehler."
     )
     if fehler:
         sys.exit(1)

@@ -3,6 +3,7 @@
 Ohne den Schalter --loeschen wird nur gezaehlt (Testlauf). Geloescht wird nur die Bilddatei; der Eintrag in
 kamera_fotos bleibt fuer die Auswertungen und bekommt rohdaten.foto_geloescht = true.
 Fotos ohne Wildart (noch nicht erkannt) bleiben immer. Alter = Zeit seit Eingang in der App.
+Die Protokolle der Action sind oeffentlich, deshalb nur die Gesamtzahl ausgeben, nicht je Wildart.
 """
 import imaplib
 import json
@@ -34,15 +35,16 @@ def anfrage(methode, pfad, daten=None):
 
 
 def filter_je_frist():
-    """(Name, Tage, Filter auf die Spalte wildart) je Gruppe."""
+    """(Tage, Filter auf die Spalte wildart) je Gruppe."""
     for wildart, tage in FRISTEN.items():
-        yield wildart, tage, "eq." + wildart
+        yield tage, "eq." + wildart
     # not.in laesst leere Wildarten von selbst aus.
-    yield "Tiere und Sonstiges", ANDERE_TAGE, "not.in.(" + ",".join(f'"{w}"' for w in FRISTEN) + ")"
+    yield ANDERE_TAGE, "not.in.(" + ",".join(f'"{w}"' for w in FRISTEN) + ")"
 
 
 def fotos_aufraeumen(loeschen, jetzt):
-    for name, tage, wildart in filter_je_frist():
+    summe = 0
+    for tage, wildart in filter_je_frist():
         grenze = (jetzt - timedelta(days=tage)).strftime("%Y-%m-%dT%H:%M:%SZ")
         abfrage = urllib.parse.urlencode({
             "select": "id,foto_pfad,rohdaten",
@@ -58,7 +60,8 @@ def fotos_aufraeumen(loeschen, jetzt):
             for f in fotos:
                 anfrage("PATCH", "/rest/v1/kamera_fotos?" + urllib.parse.urlencode({"id": "eq." + f["id"]}),
                         {"rohdaten": {**(f["rohdaten"] or {}), "foto_geloescht": True}})
-        print(f"{name} (aelter als {tage} Tage): {len(fotos)} Bilder {'geloescht' if loeschen else 'waeren faellig'}.")
+        summe += len(fotos)
+    print(f"{summe} Bilder {'geloescht' if loeschen else 'waeren faellig'}.")
 
 
 def mails_aufraeumen(loeschen, jetzt):
