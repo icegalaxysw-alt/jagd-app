@@ -1,30 +1,33 @@
 # Stand der Jagd-App (01.01.2027, Version 1.88)
 
 ## Letzter Schritt
-1.88 (01.01.): Rezepte: Suchfeld entfernt, Kategorien gleich aufgeklappt. Am Handy noch nicht ausprobiert.
+01.01.: Alle bisherigen Funktionen am Handy ausprobiert, alles geht.
+
+Davor:
+1.88 (01.01.): Rezepte: Suchfeld entfernt, Kategorien gleich aufgeklappt.
 
 Davor:
 1.87 (01.01.): Rezepte: Kilo aus dem Wildbret-Lager (passend zu Wildart und Verwendung, von Hand änderbar) und Knopf
-zum Entnehmen. Mit nachgestelltem Lager geprüft, am Handy noch nicht ausprobiert.
+zum Entnehmen. Mit nachgestelltem Lager geprüft.
 
 Davor:
 1.86 (01.01.): Rezepte: zwei eigene Mettwurst-Rezepte (Reh 60/40, Wildschwein 70/30, ohne Starterkulturen) in der
-Datenbank; ohne Buchseite wird eine eigene Quellenangabe angezeigt. Am Handy noch nicht ausprobiert.
+Datenbank; ohne Buchseite wird eine eigene Quellenangabe angezeigt.
 
 Davor:
 1.85 (01.01.): Aufgaben: „Zuständig“ zeigt nur die Mitglieder des eigenen Reviers (betraf nur den Haupt-Admin).
 
 Davor:
 1.84 (01.01.): Rezepte: Knopf „Als PDF teilen“ mit den gerechneten Mengen und Kästchen zum Abhaken
-(`rezepte-pdf.js`, ohne Netz). Am Handy noch nicht ausprobiert.
+(`rezepte-pdf.js`, ohne Netz).
 
 Davor:
 1.83 (01.01.): Wildbret-Lager (vorher Wurstfleisch-Lager, nur Admin): Aufkleber-Erkennung wieder entfernt, Ente und Gans
-hinter „⋯“. Am Handy noch nicht ausprobiert.
+hinter „⋯“.
 
 Davor:
 1.82 (01.01.): Rezepte mit Mengenrechner unter Ausrüstung (nur Admin). Die Rezepte liegen nur in der Datenbank
-(Tabelle `rezepte`, nur für den Admin lesbar), nicht im Code. Am Handy noch nicht ausprobiert.
+(Tabelle `rezepte`, nur für den Admin lesbar), nicht im Code.
 
 Davor:
 1.81 (01.01.): Wurstfleisch-Lager (vorher Mettwurst-Lager, nur Admin): Filter nach Wildart, Verwendung Mettwurst,
@@ -33,16 +36,16 @@ Bratwurst oder Pfefferbeißer, am Eintrag umstellbar. Ältere Einträge zählen 
 Davor:
 1.80 (01.01.): Mettwurst-Lager (nur Admin): kg je Wildart, Einfrieren und Entnehmen, Aufkleber mit der Kamera lesen
 (`mettwurst.js`, `mettwurst-lesen.js`, Test `mettwurst-test.js`; Tabelle `mettwurst`, nur eigene Zeilen).
-Mit nachgeahmter Handschrift getestet, am Handy mit echten Aufklebern noch nicht.
+Mit nachgeahmter Handschrift getestet.
 
 Davor:
 1.79 (01.01.): Neuer Menüeintrag „Jagdzeiten“ (Mehr → Jagd): alle Jagdzeiten Niedersachsen, Stand 06.10.2026, mit
-„offen/Schonzeit“ für heute (`jagdzeiten.js`, Test `jagdzeiten-test.js`). Veröffentlicht, am Handy noch nicht ausprobiert.
+„offen/Schonzeit“ für heute (`jagdzeiten.js`, Test `jagdzeiten-test.js`).
 
 Davor:
 1.78 (30.12.): Hundeausbildung: Gelegte Fährten erscheinen automatisch bei allen Mitgliedern des Reviers („Fährten im
 Revier“), jeder kann sie nacharbeiten, das Ergebnis sieht auch, wer sie gelegt hat. Datenbankfunktion
-`faehrten_im_revier` (`datenbank/faehrten-revier.sql`) ist angelegt, Rechtetest bestanden. Am Handy noch nicht ausprobiert.
+`faehrten_im_revier` (`datenbank/faehrten-revier.sql`) ist angelegt, Rechtetest bestanden.
 
 Davor: Absicherungen (27./28.12., App-Version unverändert): Paketversionen und Actions der Wildart-Erkennung festgelegt
 (Lauf erfolgreich); Kamerafotos im Speicher folgen jetzt dem Revier (mit zurückgerolltem Rechtetest geprüft); Rechte
@@ -50,14 +53,14 @@ nachgeschärft; alte Edge Function `foto-einlass` entfernt; Passwörter mindeste
 Am Handy getestet (28.12.), alles bestanden: Ab- und Anmelden, Wildkamera-Fotos, Hundeausbildung speichern.
 
 Davor: 1.77 (27.12.): Module entkoppelt (fällt eines aus, laufen die anderen weiter), beim Abmelden Hinweis auf Daten, die nur auf
-dem Gerät liegen, mit Export der Strecke. Neuer Test `ausfall-test.js`. Am Handy noch nicht ausprobiert.
+dem Gerät liegen, mit Export der Strecke. Neuer Test `ausfall-test.js`.
 
-Davor: 1.76 (27.12.): Revierbuch; Wind und Temperatur an den Ansitz-Beobachtungen. Am Handy noch nicht ausprobiert.
+Davor: 1.76 (27.12.): Revierbuch; Wind und Temperatur an den Ansitz-Beobachtungen.
 
 Davor: 1.75 (27.12.): Hundeausbildung, Menü „Mehr“ in Gruppen, versteckte Menüeinträge wirklich versteckt.
 
 Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), eigene Beobachtungen je Sitz (30°, nur auf
-dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobiert.
+dem Gerät), neue Windpfeile, Hinweis hinter ⓘ.
 
 ## Erledigt
 - 1.88 (01.01.): Rezepte ohne Suchfeld, aufgeklappt (Admin)
