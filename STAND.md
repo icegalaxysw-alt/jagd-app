@@ -1,6 +1,10 @@
-# Stand der Jagd-App (30.12.2026, Version 1.78)
+# Stand der Jagd-App (01.01.2027, Version 1.79)
 
 ## Letzter Schritt
+1.79 (01.01.): Neuer Menüeintrag „Jagdzeiten“ (Mehr → Jagd): alle Jagdzeiten Niedersachsen, Stand 06.10.2026, mit
+„offen/Schonzeit“ für heute (`jagdzeiten.js`, Test `jagdzeiten-test.js`). Noch nicht veröffentlicht.
+
+Davor:
 1.78 (30.12.): Hundeausbildung: Gelegte Fährten erscheinen automatisch bei allen Mitgliedern des Reviers („Fährten im
 Revier“), jeder kann sie nacharbeiten, das Ergebnis sieht auch, wer sie gelegt hat. Datenbankfunktion
 `faehrten_im_revier` (`datenbank/faehrten-revier.sql`) ist angelegt, Rechtetest bestanden. Am Handy noch nicht ausprobiert.

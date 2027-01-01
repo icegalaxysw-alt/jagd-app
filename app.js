@@ -22,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
     menu.insertBefore(g, ver);
     return kopf;
   };
-  gruppe('Jagd', ['#bStrecke', '#bPlan', '#bBuch', '#bHunt', '#bAnsitz']);
+  gruppe('Jagd', ['#bStrecke', '#bPlan', '#bZeiten', '#bBuch', '#bHunt', '#bAnsitz']);
   gruppe('Revier', ['#bTasks', '#bKirr', '#bWild', '#bOffline']);
   if ($('#bHunde')) menu.insertBefore($('#bHunde'), ver);
   gruppe('Ausrüstung', ['#bWaffen', '#bEinschiessen']);
@@ -48,6 +48,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- Updates: Neuerungen für die Nutzer ---------- */
 // Bei jeder Veröffentlichung mit sichtbarer Neuerung oben ergänzen: {v:46, datum:'21.12.2026', text:'…'} (keine Namen, Repo ist öffentlich)
 const UPDATES = [
+  {v:79, datum:'01.01.2027', text:'Neu unter „Mehr“ bei „Jagd“: Jagdzeiten. Dort stehen alle Jagdzeiten für Niedersachsen (Stand 06.10.2026). Du siehst für jede Wildart, ob heute offen oder Schonzeit ist.'},
   {v:78, datum:'30.12.2026', text:'Hundeausbildung: Fertig gelegte Fährten erscheinen jetzt automatisch bei allen Mitgliedern deines Reviers unter „Fährten im Revier“ und können von jedem nachgearbeitet werden. Wer eine Fährte gelegt hat, sieht auch, wie die anderen sie gearbeitet haben. Übungen und Notizen bleiben privat.'},
   {v:77, datum:'27.12.2026', text:'Beim Abmelden warnt die App jetzt, wenn deine Strecke oder Beobachtungen an Sitzen nur auf diesem Gerät liegen. Du kannst die Strecke vorher sichern und wählen, ob die Daten auf dem Gerät bleiben oder gelöscht werden.'},
   {v:75, datum:'27.12.2026', text:'Das Menü „Mehr“ ist jetzt in Gruppen sortiert. Tippe auf eine Zeile wie „Jagd“ oder „Revier“, um sie aufzuklappen.'},
@@ -74,7 +75,7 @@ updatesPunkt();
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js und ?v= bei den eigenen Dateien). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 78;
+const APP_VERSION = 79;
 const VERSION_TEXT = '1.' + APP_VERSION;   // so wird die Nummer angezeigt
 $('#ver').textContent = 'Version ' + VERSION_TEXT;
 // Das Handy bitten, die gespeicherten Daten (Strecke mit Fotos) nicht von sich aus zu löschen

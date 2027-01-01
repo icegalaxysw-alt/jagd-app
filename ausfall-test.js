@@ -9,7 +9,7 @@ const dir = __dirname;
 
 // Modul → Menüknöpfe, die mit ihm ausfallen dürfen
 const MODULE = {
-  'aufgaben.js':['bTasks'], 'drueckjagd.js':['bHunt'], 'wildkamera.js':['bWild'], 'jagdplan.js':[], 'waffen.js':['bWaffen'],
+  'aufgaben.js':['bTasks'], 'drueckjagd.js':['bHunt'], 'wildkamera.js':['bWild'], 'jagdplan.js':[], 'jagdzeiten.js':['bZeiten'], 'waffen.js':['bWaffen'],
   'einschiessen-rechnen.js':['bEinschiessen'], 'einschiessen-foto.js':['bEinschiessen'], 'einschiessen.js':['bEinschiessen'],
   'ansitz.js':['bAnsitz'], 'hunde.js':['bHunde'], 'uebungen.js':[], 'revierbuch.js':['bBuch']
 };
