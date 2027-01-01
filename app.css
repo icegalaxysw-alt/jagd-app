@@ -249,6 +249,7 @@
   .photo input{position:absolute;opacity:0;pointer-events:none}
   .photo img{width:100%;height:100%;object-fit:cover;display:none}
   .photo.has img{display:block}.photo.has span{display:none}
+  #kill{z-index:1901}   /* Bearbeiten aus der Strecke: vor der Liste, die im HTML später kommt */
   #kill .photo.has{height:110px}
   .klbl{margin:12px 0 6px;font-size:13px;color:var(--muted)}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
