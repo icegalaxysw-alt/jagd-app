@@ -20,7 +20,7 @@ async function kTx(mode, fn){
   const db = await kdb();
   return new Promise((res, rej) => {
     const tx = db.transaction('kills', mode), req = fn(tx.objectStore('kills'));
-    tx.oncomplete = () => res(req && req.result); tx.onerror = () => rej(tx.error);
+    tx.oncomplete = () => res(req && req.result); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('abgebrochen'));
   });
 }
 // Jeder Eintrag gehört einem Konto (owner). Fremde bleiben auf dem Gerät liegen, werden aber nie gezeigt oder hochgeladen.
@@ -288,19 +288,27 @@ function kBuild(){
     falle: FALLE_ARTEN.includes(kForm.art) && $('#kFalle').checked,
     lat:kForm.lat, lng:kForm.lng, revier:kForm.revier || '', sitz:kForm.sitz || '', photo:kForm.photo, foto:kForm.foto || null, geteilt: !!kForm.geteilt};
 }
+// Speichert den Abschuss; das Formular schließt erst, wenn das Speichern geklappt hat.
+function kSichern(meldung, dauer){
+  const f = kForm, k = kBuild(), kasse = f.kasse;
+  f.id = k.id;   // nochmal tippen legt keinen zweiten Abschuss an
+  const gut = killSpeichern(k).then(() => { updateKillCount(); toast(meldung, dauer); if (window.RW && RW.kasseAbschuss) RW.kasseAbschuss(k, kasse); kAbgleich(); return true; })
+    .catch(e => { toast('Speichern fehlgeschlagen: ' + e.message, 5000); return false; });
+  return {f, k, gut};
+}
+function kFertig(f){
+  if (kForm === f) { openOv('#kill', false); kForm = null; }
+  if (!$('#strecke').hidden) renderStrecke();
+}
 $('#kSave').onclick = () => {
-  const k = kBuild(), kasse = kForm.kasse;
-  const shared = shareKill(k);   // zuerst teilen (Tipp-Ereignis), dann speichern
-  killSpeichern(k).then(() => { updateKillCount(); toast('Abschuss gespeichert.'); if (window.RW && RW.kasseAbschuss) RW.kasseAbschuss(k, kasse); kAbgleich(); })
-    .catch(e => toast('Speichern fehlgeschlagen: ' + e.message));
-  shared.finally(() => { openOv('#kill', false); kForm = null; if (!$('#strecke').hidden) renderStrecke(); });
+  const shared = shareKill(kBuild());   // zuerst teilen (Tipp-Ereignis), dann speichern
+  const {f, gut} = kSichern('Abschuss gespeichert.');
+  Promise.all([gut, shared.catch(() => {})]).then(([ok]) => { if (ok) kFertig(f); });
 };
 // Nur speichern: Entwurf auf diesem Gerät, später in der Strecke ergänzen und teilen
 $('#kLater').onclick = () => {
-  const k = kBuild(), kasse = kForm.kasse;
-  killSpeichern(k).then(() => { updateKillCount(); toast('Gespeichert – später in der Strecke ergänzen und teilen.', 3500); if (window.RW && RW.kasseAbschuss) RW.kasseAbschuss(k, kasse); kAbgleich(); })
-    .catch(e => toast('Speichern fehlgeschlagen: ' + e.message));
-  openOv('#kill', false); kForm = null; if (!$('#strecke').hidden) renderStrecke();
+  const {f, gut} = kSichern('Gespeichert – später in der Strecke ergänzen und teilen.', 3500);
+  gut.then(ok => { if (ok) kFertig(f); });
 };
 function kEdit(k){
   kForm = {id:k.id, ts:k.ts, art:k.art, sex:k.sex, photo:k.photo, foto:k.foto, lat:k.lat, lng:k.lng, revier:k.revier, sitz:k.sitz, sitzM:0, geteilt:k.geteilt, locating:false};

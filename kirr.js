@@ -118,7 +118,7 @@ $('#kiSend').onclick = () => {
   const merken = () => {
     const am = new Date().toISOString();
     for (const k of sel) { const id = newId(); kiChange('kirrmeldungen', id, {id, kirrung_id:k.id, am}, true); }
-    openOv('#kirr', false);
+    openOv('#kirr', false); toast('Kirrung vermerkt.');
   };
   if (navigator.share) return navigator.share({text}).then(merken)
     .catch(e => { if (e.name !== 'AbortError') toast('Teilen nicht möglich: ' + e.message); });

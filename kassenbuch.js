@@ -241,6 +241,7 @@ function revierKnopf(b){
     const neu = {...r, name:n, preise, guthaben:feld.querySelector('.kbGut').checked};
     if (!ablegen(neu)) return;
     nachziehen(neu);
+    feld.open = false;   // Preisliste zuklappen
     toast('Gespeichert.');
   }
   reviereZeigen(); liste(); abgleich();

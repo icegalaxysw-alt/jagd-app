@@ -246,7 +246,7 @@ function standPopup(s, m){
     if (w.s < FLAUTE_KMH) toast('Flaute: nicht gespeichert, ohne Windrichtung kein Vergleich.', 4000);
     else {
       (beob[s.id] = beob[s.id] || []).push({nach:+b.value, wd:Math.round(w.d), t:Date.now()});
-      saveBeob(); drawCones(); toast(`Gespeichert zu Wind aus ${dirName(w.d)} (${timeLabel(tIdx)}).`, 4000);
+      saveBeob(); drawCones(); map.closePopup(); toast(`Gespeichert zu Wind aus ${dirName(w.d)} (${timeLabel(tIdx)}).`, 4000);
     }
     b.value = '';
   };

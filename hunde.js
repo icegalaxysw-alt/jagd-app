@@ -147,7 +147,7 @@ $('#hStopp').onclick = () => {
   else f.nach = {ts:lauf.ts, ende:Date.now(), weg:lauf.weg, wetter:lauf.wetter || null};
   if (!ablegen(f)) return;      // Speicher voll: Aufzeichnung nicht wegwerfen
   beenden(); zeichnen(f); map.fitBounds(L.latLngBounds(f.weg.concat(f.nach ? f.nach.weg : [])), {padding:[40, 40], maxZoom:18});
-  liste(); $('#hunde').hidden = false;
+  liste(); $('#hunde').hidden = false; toast('Fährte gespeichert.');
 };
 armButton($('#hWeg'), 'Wirklich verwerfen?', () => { beenden(); leeren(); });
 function legen(){

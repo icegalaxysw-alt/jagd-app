@@ -88,7 +88,7 @@ $('#rbSpeichern').onclick = () => {
   // Wetter behalten, solange Zeit (auf die Minute) und Ort gleich bleiben
   if (alt && Math.floor(alt.ts / 60e3) === Math.floor(ts / 60e3) && alt.lat === e.lat && alt.lng === e.lng) e.wetter = alt.wetter;
   if (!ablegen(e)) return;
-  toast('Gespeichert.'); neu(); kartenStart(); liste(); abgleich();
+  toast('Gespeichert.'); neu(); liste(); abgleich(); $('#buch').hidden = true;
 };
 
 /* ---------- Liste und Punkt auf der Hauptkarte ---------- */

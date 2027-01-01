@@ -113,7 +113,7 @@ $('#bOffline').onclick = async () => {
   await Promise.all(Array.from({length:6}, worker));
   offSaving = false;
   const day = new Date().toLocaleDateString('de-DE');
-  if (!fail) { st.textContent = 'Stand ' + day; try { localStorage.setItem('rw.offline', day); } catch(e) {} }
+  if (!fail) { showMenu(false); st.textContent = 'Stand ' + day; try { localStorage.setItem('rw.offline', day); } catch(e) {} }
   else st.textContent = fail + ' fehlgeschlagen';
   toast(fail ? `${fail} von ${urls.length} Kacheln fehlgeschlagen – bitte nochmal speichern.`
              : `Reviere offline gespeichert (${urls.length} Kacheln, Satellit).`, 4500);

@@ -119,7 +119,7 @@
   .tg:has(input:focus-visible){outline:2px solid var(--accent)}
   #fetched{color:var(--muted);font-size:11.5px}
 
-  #toast{position:absolute;z-index:1300;left:50%;top:calc(124px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-8px);
+  #toast{position:fixed;z-index:2100;pointer-events:none;left:50%;top:calc(124px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-8px);
     background:var(--panel);border:1px solid var(--accent);color:var(--fg);padding:10px 15px;border-radius:12px;
     opacity:0;pointer-events:none;transition:.2s;max-width:calc(100% - 32px);box-shadow:0 8px 24px rgba(0,0,0,.5)}
   #toast.on{opacity:1;transform:translateX(-50%)}
