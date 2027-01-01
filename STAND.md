@@ -1,6 +1,9 @@
-# Stand der Jagd-App (01.01.2027, Version 1.84)
+# Stand der Jagd-App (01.01.2027, Version 1.85)
 
 ## Letzter Schritt
+1.85 (01.01.): Aufgaben: „Zuständig“ zeigt nur die Mitglieder des eigenen Reviers (betraf nur den Haupt-Admin).
+
+Davor:
 1.84 (01.01.): Rezepte: Knopf „Als PDF teilen“ mit den gerechneten Mengen und Kästchen zum Abhaken
 (`rezepte-pdf.js`, ohne Netz). Am Handy noch nicht ausprobiert.
 

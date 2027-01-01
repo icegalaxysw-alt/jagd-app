@@ -272,7 +272,7 @@ function taskForm(id, preset){
     <label>Frist<input type="date" name="f"></label>
     <fieldset class="wer"><legend>Zuständig</legend>
       <label><input type="checkbox" name="alle" ${a.an_alle ? 'checked' : ''}>Alle</label>
-      ${[...T.mitglieder].sort((x, y) => x.name.localeCompare(y.name, 'de')).map(m =>
+      ${T.mitglieder.filter(m => !me() || m.revier === me().revier || zust(a).includes(m.user_id)).sort((x, y) => x.name.localeCompare(y.name, 'de')).map(m =>
         `<label><input type="checkbox" name="z" value="${esc(m.user_id)}" ${zust(a).includes(m.user_id) ? 'checked' : ''}>${esc(m.name)}</label>`).join('')}
       <div class="ha">Nichts angekreuzt = offen</div></fieldset>
     <button class="kgo" type="button" data-ok>Speichern</button>
