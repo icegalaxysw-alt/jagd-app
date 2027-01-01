@@ -1,5 +1,5 @@
 'use strict';
-/* ---------- Kassenbuch: Kosten und Einnahmen, jeder nur seine eigenen Zeilen (vorerst nur Admin) ---------- */
+/* ---------- Kassenbuch: Kosten und Einnahmen, jeder nur seine eigenen Zeilen (für alle Freigeschalteten) ---------- */
 (() => {
 const ARTEN_K = [['reh', 'Reh'], ['sau', 'Schwarzwild'], ['dam', 'Damwild'], ['rot', 'Rotwild'], ['ente', 'Ente'], ['gans', 'Gans']];
 const STUECK = ['ente', 'gans'];      // je Stück, alle anderen je kg in Decke oder Schwarte
@@ -41,7 +41,7 @@ if (typeof module !== 'undefined') { module.exports = {ortVon, guthaben, zahl, c
 const {esc, armButton, toast, newId} = RW;
 const KBKEY = 'kassenbuch.v1';
 const heute = () => new Date().toLocaleDateString('sv-SE');
-const leer = () => ({user:null, admin:false, liste:{}, queue:{}, fotos:{}, weg:[]});
+const leer = () => ({user:null, mitglied:false, liste:{}, queue:{}, fotos:{}, weg:[]});
 let D = leer();
 try { D = Object.assign(D, JSON.parse(localStorage.getItem(KBKEY))); } catch(e) {}
 const merken = () => { try { localStorage.setItem(KBKEY, JSON.stringify(D)); return true; } catch(e) { toast('Nicht speicherbar, Speicher voll.'); return false; } };
@@ -258,7 +258,7 @@ const autoEintrag = killId => { const e = D.liste[autoId(killId)]; return e && !
 // Auswahl im Abschuss-Formular: in welches Revier zählt das Stück?
 RW.kasseForm = f => {
   const feld = $('#kKasse');
-  feld.hidden = !(D.admin && AUS_STRECKE[f.art] && reviere().length);
+  feld.hidden = !(D.mitglied && AUS_STRECKE[f.art] && reviere().length);
   if (f.kasse === undefined) {     // neu: letzte Wahl; bearbeiten: wie bisher eingetragen
     const e = f.id && autoEintrag(f.id);
     f.kasse = e ? e.ort : f.id ? '' : D.letzte || '';
@@ -268,7 +268,7 @@ RW.kasseForm = f => {
   $('#kKasseChips').onclick = ev => { const b = ev.target.closest('button'); if (b) { f.kasse = b.dataset.v; RW.kasseForm(f); } };
 };
 RW.kasseAbschuss = (k, ort) => {
-  if (!D.admin || ort === undefined) return;
+  if (!D.mitglied || ort === undefined) return;
   const id = autoId(k.id), alt = D.liste[id], r = reviere().find(x => x.id === ort), art = AUS_STRECKE[k.art];
   D.letzte = ort; merken();
   if (!r || !art) { if (autoEintrag(k.id)) { ablegen({id, datum:alt.datum, upd:alt.upd, deleted:true}); abgleich(); } return; }
@@ -342,7 +342,7 @@ for (const id of ['#kbMenge', '#kbPreis']) $(id).addEventListener('input', rechn
 const blob = url => new Blob([Uint8Array.from(atob(url.split(',')[1]), z => z.charCodeAt(0))], {type:'image/jpeg'});
 let laeuft = false, nochmal = false;
 async function abgleich(){
-  if (!sb || !D.user || !D.admin || !navigator.onLine) return;
+  if (!sb || !D.user || !D.mitglied || !navigator.onLine) return;
   if (laeuft) { nochmal = true; return; }
   laeuft = true;
   const user = D.user, gleich = () => { if (D.user !== user) throw new Error('Konto gewechselt'); };
@@ -390,18 +390,18 @@ async function abgleich(){
 }
 
 /* ---------- Menü und Rechte ---------- */
-$('#bPlan').insertAdjacentHTML('afterend', '<button id="bKasse" role="menuitem" hidden>Kassenbuch <small>Admin</small></button>');
+$('#bPlan').insertAdjacentHTML('afterend', '<button id="bKasse" role="menuitem" hidden>Kassenbuch</button>');
 const knopf = $('#bKasse');
-const gate = () => { knopf.hidden = !D.admin; if (!D.admin) box.hidden = true; };
+const gate = () => { knopf.hidden = !D.mitglied; if (!D.mitglied) box.hidden = true; };
 knopf.onclick = () => {
-  if (!D.admin) return;
+  if (!D.mitglied) return;
   RW.showMenu(false); box.hidden = false; schliessen(); reviereZeigen(); liste(); abgleich();
 };
 async function rolle(){
   if (!sb || !D.user || !navigator.onLine) return;
-  const id = D.user, me = await sb.from('mitglieder').select('rolle').eq('user_id', id).maybeSingle();
+  const id = D.user, me = await sb.from('mitglieder').select('user_id').eq('user_id', id).maybeSingle();
   if (me.error || D.user !== id) return;      // offline oder Fehler: letzter bekannter Stand
-  D.admin = !!me.data && me.data.rolle === 'admin';
+  D.mitglied = !!me.data;
   merken(); gate(); abgleich();
 }
 if (sb) sb.auth.onAuthStateChange((ev, s) => setTimeout(() => {

@@ -1,6 +1,10 @@
-# Stand der Jagd-App (01.01.2027, Version 1.93)
+# Stand der Jagd-App (01.01.2027, Version 1.94)
 
 ## Letzter Schritt
+1.94 (01.01.): Kassenbuch für alle Freigeschalteten, jeder nur das eigene (Datenbankregeln schon umgestellt,
+`datenbank/kassenbuch.sql`). Rechtetest 7 von 7 und Tests bestanden. Noch nicht veröffentlicht, mit dem Testkonto noch nicht probiert.
+
+Davor:
 1.93 (01.01.): Abschuss-Formular mit Datum und Uhrzeit (neu: jetzt vorausgefüllt, beim Bearbeiten änderbar, nicht in der
 Zukunft). Probe im Rechner-Browser und Tests bestanden. Veröffentlicht ohne Update-Eintrag.
 
@@ -89,6 +93,7 @@ Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), ei
 dem Gerät), neue Windpfeile, Hinweis hinter ⓘ.
 
 ## Erledigt
+- 1.94 (01.01.): Kassenbuch für alle Mitglieder
 - 1.93 (01.01.): Datum und Uhrzeit beim Abschuss
 - 1.92 (01.01.): Bearbeiten-Formular liegt vor der Strecke-Liste
 - 1.91 (01.01.): Nach dem Speichern schließt das Formular, Bestätigung sichtbar
@@ -157,10 +162,9 @@ Reihenfolge noch nicht festgelegt.
 - Wildbret-Lager: eingefrorenes Wildbret je Wildart und Verwendung (Admin)
 - Rezepte mit Mengenrechner (Admin)
 - Private Ansitzplanung (nur freigeschaltetes Konto)
-- Kassenbuch: Kosten und Einnahmen je Jagdjahr (Admin)
+- Kassenbuch: Kosten und Einnahmen je Jagdjahr, jeder nur das eigene
 
 ## Ideen / später
-- Kassenbuch für alle Mitglieder freischalten, jeder nur das eigene
 
 ## Verworfen
 - 01.01.: Aufkleber per Foto auslesen (bringt im Gebrauch nichts)
