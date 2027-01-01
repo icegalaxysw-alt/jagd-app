@@ -1,6 +1,9 @@
-# Stand der Jagd-App (01.01.2027, Version 1.87)
+# Stand der Jagd-App (01.01.2027, Version 1.88)
 
 ## Letzter Schritt
+1.88 (01.01.): Rezepte: Suchfeld entfernt, Kategorien gleich aufgeklappt. Am Handy noch nicht ausprobiert.
+
+Davor:
 1.87 (01.01.): Rezepte: Kilo aus dem Wildbret-Lager (passend zu Wildart und Verwendung, von Hand änderbar) und Knopf
 zum Entnehmen. Mit nachgestelltem Lager geprüft, am Handy noch nicht ausprobiert.
 
@@ -57,6 +60,7 @@ Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), ei
 dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobiert.
 
 ## Erledigt
+- 1.88 (01.01.): Rezepte ohne Suchfeld, aufgeklappt (Admin)
 - 1.87 (01.01.): Rezepte mit Wildbret-Lager verbunden (Admin)
 - 1.86 (01.01.): Zwei Mettwurst-Rezepte (Admin)
 - 1.84 (01.01.): Rezepte als PDF teilen (Admin)

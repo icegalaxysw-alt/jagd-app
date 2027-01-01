@@ -26,7 +26,6 @@ document.body.insertAdjacentHTML('beforeend', `<div id="rez" class="ov" hidden>
   <div class="sh">
     <div class="sh-head"><h2>Rezepte</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
     <div id="rzListe">
-      <label class="kfld">Rezept suchen<input id="rzSuche" type="search" autocomplete="off"></label>
       <div id="rzTreffer"></div>
     </div>
     <div id="rzBlatt" hidden></div>
@@ -83,11 +82,10 @@ function liste(){
   $('#rzBlatt').hidden = true; $('#rzListe').hidden = false;
   const ziel = $('#rzTreffer');
   if (!D.daten) { ziel.innerHTML = '<p class="kmeta">Noch nicht geladen. Beim ersten Öffnen ist Netz nötig.</p>'; return; }
-  const f = $('#rzSuche').value.trim().toLowerCase();
   const html = D.daten.kategorien.map(k => {
-    const l = D.daten.rezepte.filter(r => r.kat === k && (r.name + ' ' + (r.sub || '')).toLowerCase().includes(f)).sort((a, b) => (a.seite || 0) - (b.seite || 0));
+    const l = D.daten.rezepte.filter(r => r.kat === k).sort((a, b) => (a.seite || 0) - (b.seite || 0));
     if (!l.length) return '';
-    return `<details ${f ? 'open' : ''}><summary>${esc(k)} (${l.length})</summary>${l.map(r =>
+    return `<details open><summary>${esc(k)} (${l.length})</summary>${l.map(r =>
       `<button type="button" class="rz-eintrag" data-id="${esc(r.id)}">${esc(r.name)}${r.sub ? ' ' + esc(r.sub) : ''}<small>${esc([r.seite ? 'S. ' + r.seite : '', r.meta].filter(Boolean).join(' · '))}</small></button>`).join('')}</details>`;
   }).join('');
   ziel.innerHTML = html || '<p class="kmeta">Kein Rezept gefunden.</p>';
@@ -188,7 +186,6 @@ async function teilen(){
 }
 function waehlen(teil){ entnommen = ''; D.wahl[offen] = {...D.wahl[offen], ...teil}; merken(); rechnen(); }
 
-$('#rzSuche').oninput = liste;
 box.addEventListener('click', e => {
   if (e.target === box || e.target.closest('[data-close]')) { box.hidden = true; return; }
   const b = e.target.closest('button');
