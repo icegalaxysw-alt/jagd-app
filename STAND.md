@@ -2,7 +2,8 @@
 
 ## Letzter Schritt
 1.89 (01.01.): Kassenbuch (nur Admin): Seiten Kosten und Einnahmen je Jagdjahr, Belegfoto, PDF und CSV, getrennt nach eigenen Revieren und Allgemein, je Revier eine
-eigene Preisliste für Wildbret ans Revier (`kassenbuch.js`, Test `kassenbuch-test.js`, `datenbank/kassenbuch.sql`; Tabellen
+eigene Preisliste für Wildbret ans Revier. Abschüsse lassen sich einem Revier zuordnen (Eintrag entsteht von selbst);
+in Revieren mit „reingeschossen“ (Barnbruch) zählen sie im Reiter „Guthaben“ gegen die Jagderlaubnis (`kassenbuch.js`, Test `kassenbuch-test.js`, `datenbank/kassenbuch.sql`; Tabellen
 `kassenbuch`, Speicher `belege`). Jeder hat sein eigenes Kassenbuch; 
 Rechtetest und Probe im Rechner-Browser bestanden, am Handy noch nicht ausprobiert.
 

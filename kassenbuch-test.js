@@ -19,4 +19,6 @@ const t = K.csv([{s:'e', datum:'2027-01-01', cent:1250, art:'reh', menge:2500, p
 assert.ok(t.includes("01.01.2027;Allgemein;Einnahme;Reh;2,5 kg;5,00 €;12,50 €;'=1+1;;\"a;b\""), t);
 assert.strictEqual(K.ortVon({ort:'barnbruch'}), 'barnbruch');
 assert.strictEqual(K.ortVon({}), 'allgemein');
+const G = K.guthaben([{s:'k', kat:'erlaubnis', ort:'b', cent:189281}, {s:'g', ort:'b', cent:5000}, {s:'g', ort:'x', cent:1}, {s:'k', kat:'munition', ort:'b', cent:9}], ['b']);
+assert.deepStrictEqual(G, {erlaubnis:189281, rein:5000, offen:184281});
 console.log('Kassenbuch: alles bestanden');

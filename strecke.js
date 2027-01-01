@@ -85,6 +85,7 @@ function shareKill(k){
 
 let kForm = null;
 function kRender(){
+  if (window.RW && RW.kasseForm) RW.kasseForm(kForm);
   $('#kArt').innerHTML = ARTEN.map(a => `<button type="button" data-v="${a[0]}" class="${kForm.art === a[0] ? 'on' : ''}">${a[1]}</button>`).join('');
   $('#kSex').innerHTML = SEX.map(a => `<button type="button" data-v="${a[0]}" class="${kForm.sex === a[0] ? 'on' : ''}">${a[1]}</button>`).join('');
   $('#kSave').disabled = $('#kLater').disabled = !kForm.art;   // Geschlecht und Gewicht sind freiwillig
@@ -170,16 +171,16 @@ function kBuild(){
     lat:kForm.lat, lng:kForm.lng, revier:kForm.revier || '', sitz:kForm.sitz || '', photo:kForm.photo, geteilt: !!kForm.geteilt};
 }
 $('#kSave').onclick = () => {
-  const k = kBuild();
+  const k = kBuild(), kasse = kForm.kasse;
   const shared = shareKill(k);   // zuerst teilen (Tipp-Ereignis), dann speichern
-  kTx('readwrite', s => s.put(k)).then(() => { updateKillCount(); toast('Abschuss gespeichert.'); })
+  kTx('readwrite', s => s.put(k)).then(() => { updateKillCount(); toast('Abschuss gespeichert.'); if (window.RW && RW.kasseAbschuss) RW.kasseAbschuss(k, kasse); })
     .catch(e => toast('Speichern fehlgeschlagen: ' + e.message));
   shared.finally(() => { openOv('#kill', false); kForm = null; if (!$('#strecke').hidden) renderStrecke(); });
 };
 // Nur speichern: Entwurf auf diesem Gerät, später in der Strecke ergänzen und teilen
 $('#kLater').onclick = () => {
-  const k = kBuild();
-  kTx('readwrite', s => s.put(k)).then(() => { updateKillCount(); toast('Gespeichert – später in der Strecke ergänzen und teilen.', 3500); })
+  const k = kBuild(), kasse = kForm.kasse;
+  kTx('readwrite', s => s.put(k)).then(() => { updateKillCount(); toast('Gespeichert – später in der Strecke ergänzen und teilen.', 3500); if (window.RW && RW.kasseAbschuss) RW.kasseAbschuss(k, kasse); })
     .catch(e => toast('Speichern fehlgeschlagen: ' + e.message));
   openOv('#kill', false); kForm = null; if (!$('#strecke').hidden) renderStrecke();
 };
@@ -211,7 +212,8 @@ async function renderStrecke(){
       <div class="acts"><button type="button" data-edit="${i}">Bearbeiten</button><button type="button" data-share="${i}">Teilen</button><button type="button" data-del="${i}">Löschen</button></div></div></div>`;
   }).join('');
   $('#sList').querySelectorAll('[data-del]').forEach(b => armButton(b, 'Wirklich löschen?', async () => {
-    await kTx('readwrite', s => s.delete(sItems[+b.dataset.del].id)); updateKillCount(); renderStrecke();
+    const id = sItems[+b.dataset.del].id;
+    await kTx('readwrite', s => s.delete(id)); if (window.RW && RW.kasseAbschussWeg) RW.kasseAbschussWeg(id); updateKillCount(); renderStrecke();
   }));
   prepZip();
 }

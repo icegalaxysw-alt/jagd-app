@@ -21,15 +21,22 @@ const jahrText = j => `${j}/${String(j + 1).slice(2)}`;
 const euro = c => (c / 100).toLocaleString('de-DE', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' €';
 const mengeText = e => !e.art ? '' : STUECK.includes(e.art) ? `${e.menge} Stück` : (e.menge / 1000).toLocaleString('de-DE', {maximumFractionDigits:3}) + ' kg';
 const summe = (liste, s) => liste.filter(e => e.s === s).reduce((n, e) => n + e.cent, 0);
+// Reingeschossen: wie weit haben die Abschüsse die Jagderlaubnis schon wieder eingeholt?
+function guthaben(liste, ids){
+  const hier = liste.filter(e => ids.includes(e.ort));
+  const erlaubnis = summe(hier.filter(e => e.kat === 'erlaubnis'), 'k'), rein = summe(hier, 'g');
+  return {erlaubnis, rein, offen:erlaubnis - rein};
+}
+const SEITEN = {k:'Kosten', e:'Einnahme', g:'Reingeschossen'};
 const tagText = d => d.split('-').reverse().join('.');
 const titel = e => e.s === 'k' ? name(KATS, e.kat) + (e.art ? ` · ${name(ARTEN_K, e.art)}` : '') : name(ARTEN_K, e.art);
-const details = e => [ortName(e), mengeText(e) && `${mengeText(e)} × ${euro(e.preis || 0)}`, e.kaeufer && 'Käufer: ' + e.kaeufer, e.wus && 'Wildursprungsschein ' + e.wus, e.notiz].filter(Boolean).join(' · ');
+const details = e => [ortName(e), e.art && (e.menge ? mengeText(e) + (e.preis ? ` × ${euro(e.preis)}` : ' · Preis fehlt') : 'Gewicht fehlt'), e.kaeufer && 'Käufer: ' + e.kaeufer, e.wus && 'Wildursprungsschein ' + e.wus, e.notiz].filter(Boolean).join(' · ');
 // Tabelle für Excel: Semikolon, deutsches Komma; Text, der wie eine Formel aussieht, wird entschärft
 const zelle = s => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const csv = liste => ['Datum;Wo;Seite;Bezeichnung;Menge;Preis;Betrag;Käufer;Wildursprungsschein;Notiz',
-  ...liste.map(e => [tagText(e.datum), ortName(e), e.s === 'k' ? 'Kosten' : 'Einnahme', titel(e), mengeText(e), e.preis ? euro(e.preis) : '', euro(e.cent), e.kaeufer, e.wus, e.notiz].map(zelle).join(';'))].join('\r\n');
+  ...liste.map(e => [tagText(e.datum), ortName(e), SEITEN[e.s], titel(e), mengeText(e), e.preis ? euro(e.preis) : '', euro(e.cent), e.kaeufer, e.wus, e.notiz].map(zelle).join(';'))].join('\r\n');
 
-if (typeof module !== 'undefined') { module.exports = {ortVon, zahl, cent, mengeAus, betrag, jagdjahr, euro, summe, csv}; return; }
+if (typeof module !== 'undefined') { module.exports = {ortVon, guthaben, zahl, cent, mengeAus, betrag, jagdjahr, euro, summe, csv}; return; }
 
 const {esc, armButton, toast, newId} = RW;
 const KBKEY = 'kassenbuch.v1';
@@ -43,7 +50,7 @@ function ablegen(e){
   D.liste[e.id] = e; D.queue[e.id] = 1;
   return merken();
 }
-const eintraege = () => Object.values(D.liste).filter(e => !e.deleted && (e.s === 'k' || e.s === 'e'));
+const eintraege = () => Object.values(D.liste).filter(e => !e.deleted && (e.s === 'k' || e.s === 'e' || e.s === 'g'));
 reviere = () => Object.values(D.liste).filter(e => !e.deleted && e.s === 'r').sort((a, b) => a.name.localeCompare(b.name, 'de'));
 const orte = () => [...reviere().map(r => [r.id, esc(r.name)]), ['allgemein', 'Allgemein']];
 const knoepfe = (werte, an) => werte.map(a => `<button type="button" data-v="${a[0]}" class="${an === a[0] ? 'on' : ''}" aria-pressed="${an === a[0]}">${a[1]}</button>`).join('');
@@ -58,13 +65,21 @@ function liste(){
   const jahre = [...new Set([jagdjahr(heute()), ...eintraege().map(e => jagdjahr(e.datum))])].sort((a, b) => b - a);
   if (!jahre.includes(jahr)) jahr = jahre[0];
   $('#kbJahr').innerHTML = knoepfe(jahre.map(j => [String(j), 'Jagdjahr ' + jahrText(j)]), String(jahr));
-  $('#kbSeite').innerHTML = knoepfe([['k', 'Kosten'], ['e', 'Einnahmen']], seite);
+  const gut = reviere().filter(r => r.guthaben).map(r => r.id);
+  if (seite === 'g' && !gut.length) seite = 'k';
+  $('#kbSeite').innerHTML = knoepfe([['k', 'Kosten'], ['e', 'Einnahmen'], ...(gut.length ? [['g', 'Guthaben']] : [])], seite);
   $('#kbOrtFilter').innerHTML = knoepfe([['', 'Alle'], ...orte()], ortFilter);
   const alle = imJahr(), k = summe(alle, 'k'), e = summe(alle, 'e');
   $('#kbSumme').textContent = euro(seite === 'k' ? k : e);
   $('#kbStand').textContent = `Einnahmen ${euro(e)} − Kosten ${euro(k)} = ${euro(e - k)}`;
+  let meine = alle.filter(x => x.s === seite);
+  if (seite === 'g') {
+    const ids = gut.includes(ortFilter) ? [ortFilter] : gut, g = guthaben(alle, ids);
+    meine = meine.filter(x => ids.includes(x.ort));
+    $('#kbSumme').textContent = euro(Math.abs(g.offen)) + (g.offen > 0 ? ' noch offen' : ' im Plus');
+    $('#kbStand').textContent = `Erlaubnis ${euro(g.erlaubnis)} − reingeschossen ${euro(g.rein)}`;
+  }
   const l = $('#kbListe'); l.textContent = '';
-  const meine = alle.filter(x => x.s === seite);
   if (!meine.length) l.innerHTML = '<p class="kmeta">Noch kein Eintrag.</p>';
   for (const x of meine) {
     const el = document.createElement('div'); el.className = 'kitem';
@@ -99,9 +114,9 @@ async function beleg(x, el){
 }
 
 /* ---------- Eintragen ---------- */
-const istWild = () => seite === 'e' || form.kat === 'wild';
+const istWild = () => seite !== 'k' || form.kat === 'wild';
 function felder(){
-  $('#kbOrt').innerHTML = knoepfe(orte(), form.ort);
+  $('#kbOrt').innerHTML = knoepfe(seite === 'g' ? reviere().filter(r => r.guthaben).map(r => [r.id, esc(r.name)]) : orte(), form.ort);
   $('#kbKatFeld').hidden = seite !== 'k';
   $('#kbKat').innerHTML = knoepfe(KATS, form.kat);
   $('#kbWild').hidden = !istWild();
@@ -115,7 +130,7 @@ function felder(){
 const alsText = (c, stellen = 2) => (c / 100).toFixed(stellen).replace('.', ',');
 // Preis vorschlagen: Kosten aus der Preisliste, Einnahmen vom letzten Verkauf derselben Wildart
 function preisVorschlag(){
-  const p = seite === 'k' ? ((reviere().find(r => r.id === form.ort) || {}).preise || {})[form.art]
+  const p = seite !== 'e' ? ((reviere().find(r => r.id === form.ort) || {}).preise || {})[form.art]
     : eintraege().filter(e => e.s === 'e' && e.art === form.art).sort((a, b) => b.datum.localeCompare(a.datum) || b.upd - a.upd).map(e => e.preis)[0];
   $('#kbPreis').value = p ? alsText(p) : '';
 }
@@ -128,7 +143,7 @@ function oeffnen(x){
   seite = x ? x.s : seite;
   form = {ort:x ? ortVon(x) : ortFilter || null, id:x ? x.id : null, kat:x ? x.kat : null, art:x ? x.art : null, upd:x ? x.upd : 0, foto:!!(x && x.foto), neuFoto:null};
   $('#kbForm').hidden = false; $('#kbNeu').hidden = true;
-  $('#kbTitel').textContent = (x ? 'Ändern: ' : 'Neu: ') + (seite === 'k' ? 'Kosten' : 'Einnahme');
+  $('#kbTitel').textContent = (x ? 'Ändern: ' : 'Neu: ') + SEITEN[seite];
   $('#kbDatum').value = x ? x.datum : heute();
   $('#kbMenge').value = x && x.art ? (STUECK.includes(x.art) ? String(x.menge) : String(x.menge / 1000).replace('.', ',')) : '';
   $('#kbPreis').value = x && x.preis ? alsText(x.preis) : '';
@@ -137,6 +152,7 @@ function oeffnen(x){
   $('#kbWus').value = (x && x.wus) || '';
   $('#kbNotiz').value = (x && x.notiz) || '';
   $('#kbFoto').value = ''; $('#kbFotoStand').textContent = form.foto ? 'Foto vorhanden. Ein neues ersetzt es.' : '';
+  if (seite === 'g' && !form.ort) form.ort = (reviere().find(r => r.guthaben) || {}).id || null;
   felder();
   $('#kbForm').scrollIntoView({block:'nearest'});
 }
@@ -191,6 +207,7 @@ function reviereZeigen(){
   const offenIds = [...$('#kbReviere').querySelectorAll('details[open]')].map(d => d.dataset.id);
   $('#kbReviere').innerHTML = reviere().map(r => `<details data-id="${esc(r.id)}"${offenIds.includes(r.id) ? ' open' : ''}><summary>Preisliste ${esc(r.name)}</summary>
     ${ARTEN_K.map(a => `<label class="kfld">${a[1]} je ${STUECK.includes(a[0]) ? 'Stück' : 'kg'} in €<input data-art="${a[0]}" inputmode="decimal" autocomplete="off" value="${r.preise && r.preise[a[0]] ? alsText(r.preise[a[0]]) : ''}"></label>`).join('')}
+    <label class="jchk" style="margin-top:12px"><input type="checkbox" class="kbGut"${r.guthaben ? ' checked' : ''}> Abschüsse zählen als reingeschossen</label>
     <label class="kfld">Name des Reviers<input class="kbName" autocomplete="off" maxlength="40" value="${esc(r.name)}"></label>
     <button class="kgo alt" type="button" data-tun="speichern">Speichern</button>
     <button class="kgo alt" type="button" data-tun="weg">Revier entfernen</button>
@@ -221,10 +238,55 @@ function revierKnopf(b){
       if (!(c > 0 && c <= 1e7)) return toast(`Preis bei ${name(ARTEN_K, i.dataset.art)} stimmt nicht.`);
       preise[i.dataset.art] = c;
     }
-    if (!ablegen({...r, name:n, preise})) return;
+    const neu = {...r, name:n, preise, guthaben:feld.querySelector('.kbGut').checked};
+    if (!ablegen(neu)) return;
+    nachziehen(neu);
     toast('Gespeichert.');
   }
   reviereZeigen(); liste(); abgleich();
+}
+
+/* ---------- Übernahme aus dem Abschuss ---------- */
+const AUS_STRECKE = {reh:'reh', rot:'rot', dam:'dam', schwarz:'sau', ente:'ente', gans:'gans'};
+const autoId = killId => 'ab-' + killId;
+const autoEintrag = killId => { const e = D.liste[autoId(killId)]; return e && !e.deleted ? e : null; };
+// Auswahl im Abschuss-Formular: in welches Revier zählt das Stück?
+RW.kasseForm = f => {
+  const feld = $('#kKasse');
+  feld.hidden = !(D.admin && AUS_STRECKE[f.art] && reviere().length);
+  if (f.kasse === undefined) {     // neu: letzte Wahl; bearbeiten: wie bisher eingetragen
+    const e = f.id && autoEintrag(f.id);
+    f.kasse = e ? e.ort : f.id ? '' : D.letzte || '';
+  }
+  if (!reviere().some(r => r.id === f.kasse)) f.kasse = '';
+  $('#kKasseChips').innerHTML = knoepfe([...reviere().map(r => [r.id, esc(r.name)]), ['', 'nicht']], f.kasse);
+  $('#kKasseChips').onclick = ev => { const b = ev.target.closest('button'); if (b) { f.kasse = b.dataset.v; RW.kasseForm(f); } };
+};
+RW.kasseAbschuss = (k, ort) => {
+  if (!D.admin || ort === undefined) return;
+  const id = autoId(k.id), alt = D.liste[id], r = reviere().find(x => x.id === ort), art = AUS_STRECKE[k.art];
+  D.letzte = ort; merken();
+  if (!r || !art) { if (autoEintrag(k.id)) { ablegen({id, datum:alt.datum, upd:alt.upd, deleted:true}); abgleich(); } return; }
+  const menge = STUECK.includes(art) ? 1 : Math.round((k.kg || 0) * 1000);
+  // ein schon eingetragener Preis bleibt stehen, auch wenn die Preisliste sich ändert
+  const preis = alt && !alt.deleted && alt.art === art && alt.ort === ort && alt.preis ? alt.preis : (r.preise || {})[art] || 0;
+  ablegen({id, s:r.guthaben ? 'g' : 'k', kat:r.guthaben ? undefined : 'wild', datum:new Date(k.ts).toLocaleDateString('sv-SE'), ort, art, menge, preis,
+    cent:betrag(art, menge, preis), notiz:'aus Abschuss', upd:alt ? alt.upd : 0});
+  if (!preis) toast('Im Kassenbuch eingetragen. Preis fehlt noch in der Preisliste.', 3500);
+  else if (!menge) toast('Im Kassenbuch eingetragen. Gewicht fehlt noch.', 3500);
+  abgleich();
+};
+RW.kasseAbschussWeg = killId => {
+  const e = autoEintrag(killId);
+  if (e) { ablegen({id:e.id, datum:e.datum, upd:e.upd, deleted:true}); abgleich(); }
+};
+// Nach dem Speichern eines Reviers: fehlende Preise nachtragen, Seite an "reingeschossen" anpassen
+function nachziehen(r){
+  for (const e of eintraege().filter(e => e.ort === r.id && e.id.startsWith('ab-'))) {
+    const s = r.guthaben ? 'g' : 'k', preis = e.preis || (r.preise || {})[e.art] || 0;
+    if (s === e.s && preis === e.preis) continue;
+    ablegen({...e, s, kat:s === 'k' ? 'wild' : undefined, preis, cent:betrag(e.art, e.menge, preis)});
+  }
 }
 
 /* ---------- Export des gewählten Jagdjahrs ---------- */
@@ -247,7 +309,7 @@ function pdf(){
     ...alle.filter(x => x.s === s).map(x => ({t:'text', s:[tagText(x.datum), titel(x), euro(x.cent), details(x)].filter(Boolean).join(' · ')}))];
   weitergeben(RezeptPdf.bauen([{t:'titel', s:'Kassenbuch Jagdjahr ' + jahrText(jahr) + (ortFilter ? ' · ' + ortName({ort:ortFilter}) : '')},
     {t:'text', s:`Einnahmen ${euro(e)} − Kosten ${euro(k)} = ${euro(e - k)}`},
-    ...teil('k', 'Kosten'), ...teil('e', 'Einnahmen')], messen), `Kassenbuch ${jahr}-${jahr + 1}.pdf`, 'application/pdf');
+    ...teil('k', 'Kosten'), ...teil('e', 'Einnahmen'), ...(alle.some(x => x.s === 'g') ? teil('g', 'Reingeschossen') : [])], messen), `Kassenbuch ${jahr}-${jahr + 1}.pdf`, 'application/pdf');
 }
 
 /* ---------- Bedienung ---------- */
@@ -258,7 +320,7 @@ box.addEventListener('click', ev => {
   if (wahl === 'kbSeite') { seite = v; schliessen(); liste(); }
   else if (wahl === 'kbJahr') { jahr = +v; liste(); }
   else if (wahl === 'kbOrtFilter') { ortFilter = v; schliessen(); liste(); }
-  else if (wahl === 'kbOrt') { form.ort = v; felder(); if (seite === 'k' && form.art) { preisVorschlag(); rechnen(); } }
+  else if (wahl === 'kbOrt') { form.ort = v; felder(); if (seite !== 'e' && form.art) { preisVorschlag(); rechnen(); } }
   else if (wahl === 'kbKat') { form.kat = v; if (v !== 'wild') form.art = null; else if (!form.ort) { const mit = reviere().filter(r => Object.keys(r.preise || {}).length); if (mit.length === 1) form.ort = mit[0].id; } felder(); }
   else if (wahl === 'kbArt') { if (v !== form.art) { form.art = v; felder(); preisVorschlag(); rechnen(); } }
   else if (b.id === 'kbNeu') oeffnen(null);
