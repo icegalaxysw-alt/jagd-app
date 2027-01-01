@@ -36,6 +36,8 @@ const box = $('#rez');
 const rezept = () => D.daten && D.daten.rezepte.find(r => r.id === offen);
 let offen = '';                   // geöffnetes Rezept, '' = Liste
 
+const quelle = r => r.quelle || `${r.kat}, S. ${r.seite}`;
+
 function liste(){
   offen = '';
   $('#rzBlatt').hidden = true; $('#rzListe').hidden = false;
@@ -43,10 +45,10 @@ function liste(){
   if (!D.daten) { ziel.innerHTML = '<p class="kmeta">Noch nicht geladen. Beim ersten Öffnen ist Netz nötig.</p>'; return; }
   const f = $('#rzSuche').value.trim().toLowerCase();
   const html = D.daten.kategorien.map(k => {
-    const l = D.daten.rezepte.filter(r => r.kat === k && (r.name + ' ' + (r.sub || '')).toLowerCase().includes(f)).sort((a, b) => a.seite - b.seite);
+    const l = D.daten.rezepte.filter(r => r.kat === k && (r.name + ' ' + (r.sub || '')).toLowerCase().includes(f)).sort((a, b) => (a.seite || 0) - (b.seite || 0));
     if (!l.length) return '';
     return `<details ${f ? 'open' : ''}><summary>${esc(k)} (${l.length})</summary>${l.map(r =>
-      `<button type="button" class="rz-eintrag" data-id="${esc(r.id)}">${esc(r.name)}${r.sub ? ' ' + esc(r.sub) : ''}<small>S. ${esc(r.seite)}${r.meta ? ' · ' + esc(r.meta) : ''}</small></button>`).join('')}</details>`;
+      `<button type="button" class="rz-eintrag" data-id="${esc(r.id)}">${esc(r.name)}${r.sub ? ' ' + esc(r.sub) : ''}<small>${esc([r.seite ? 'S. ' + r.seite : '', r.meta].filter(Boolean).join(' · '))}</small></button>`).join('')}</details>`;
   }).join('');
   ziel.innerHTML = html || '<p class="kmeta">Kein Rezept gefunden.</p>';
 }
@@ -78,7 +80,7 @@ function blatt(id){
     <div class="klbl">Außerdem</div><ul>${r.ausserdem.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
     <div class="klbl">Zubereitung</div><ol>${r.schritte.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
     ${(r.nachtrag || []).map(p => `<p>${esc(p)}</p>`).join('')}
-    <div class="kmeta">Quelle: ${esc(r.kat)}, S. ${esc(r.seite)}</div>`;
+    <div class="kmeta">Quelle: ${esc(quelle(r))}</div>`;
   rechnen();
   box.querySelector('.sh').scrollTop = 0;
 }
@@ -106,7 +108,7 @@ function rechnen(){
   const x = stand(r);
   $('#rzArten').innerHTML = r.arten.map(a => `<button type="button" data-art="${esc(a)}" class="${a === x.art ? 'on' : ''}" aria-pressed="${a === x.art}">${esc(a)}</button>`).join('');
   $('#rzWas').textContent = `Wie viel hast du? (${x.label}, kg)`;
-  $('#rzSumme').textContent = x.ok ? `${r.basis} im Buch · Gewürze gerechnet auf ${zahl(x.gesamt, 3)} kg (Buch ×${zahl(x.f, 2)})` : 'Bitte eine Zahl eingeben, z. B. 8,5';
+  $('#rzSumme').textContent = x.ok ? r.quelle ? `Gesamtmasse: ${zahl(x.gesamt, 3)} kg` : `${r.basis} im Buch · Gewürze gerechnet auf ${zahl(x.gesamt, 3)} kg (Buch ×${zahl(x.f, 2)})` : 'Bitte eine Zahl eingeben, z. B. 8,5';
   $('#rzPdf').disabled = !x.ok;
   $('#rzGruppen').innerHTML = x.gruppen.map(g => `<div class="klbl">${esc(g.t)}</div><table>${g.zeilen.map(z =>
     `<tr><td>${esc(z.name)}${z.notiz ? `<small>${esc(z.notiz)}</small>` : ''}</td><td>${esc(z.menge)}</td></tr>`).join('')}</table>`).join('');
@@ -125,7 +127,7 @@ function pdfBloecke(r){
     {t:'ueber', s:'Außerdem'}, ...r.ausserdem.map(a => ({t:'punkt', marke:'•', s:a})),
     {t:'ueber', s:'Zubereitung'}, ...r.schritte.map((s, i) => ({t:'punkt', marke:i + 1 + '.', s})),
     ...(r.nachtrag || []).map(s => ({t:'text', s})),
-    {t:'klein', s:`Quelle: ${r.kat}, S. ${r.seite}`}];
+    {t:'klein', s:'Quelle: ' + quelle(r)}];
 }
 async function teilen(){
   const r = rezept();
