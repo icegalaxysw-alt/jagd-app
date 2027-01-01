@@ -1,6 +1,11 @@
-# Stand der Jagd-App (01.01.2027, Version 1.89)
+# Stand der Jagd-App (01.01.2027, Version 1.90)
 
 ## Letzter Schritt
+1.90 (01.01.): Strecke in der Cloud, für alle Mitglieder, jeder sieht nur die eigene. Vorhandene Abschüsse lädt das Gerät selbst hoch, Fotos
+kommen mit, offline wie bisher (Tabelle `strecke`, Speicher `strecke-fotos`, `datenbank/strecke.sql`). Probe im Rechner-Browser bestanden.
+Noch offen: Rechtetest (`datenbank/strecke-test.sql`) und Probe am Handy. Noch nicht veröffentlicht.
+
+Davor:
 1.89 (01.01.): Kassenbuch (nur Admin): Seiten Kosten und Einnahmen je Jagdjahr, Belegfoto, PDF und CSV, getrennt nach eigenen Revieren und Allgemein, je Revier eine
 eigene Preisliste für Wildbret ans Revier. Abschüsse lassen sich einem Revier zuordnen (Eintrag entsteht von selbst);
 in Revieren mit „reingeschossen“ (Barnbruch) zählen sie im Reiter „Guthaben“ gegen die Jagderlaubnis (`kassenbuch.js`, Test `kassenbuch-test.js`, `datenbank/kassenbuch.sql`; Tabellen
@@ -70,6 +75,7 @@ Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), ei
 dem Gerät), neue Windpfeile, Hinweis hinter ⓘ.
 
 ## Erledigt
+- 1.90 (01.01.): Strecke in der Cloud (jeder nur die eigene)
 - 1.89 (01.01.): Kassenbuch (Admin)
 - 1.88 (01.01.): Rezepte ohne Suchfeld, aufgeklappt (Admin)
 - 1.87 (01.01.): Rezepte mit Wildbret-Lager verbunden (Admin)
@@ -122,7 +128,7 @@ Reihenfolge noch nicht festgelegt.
 ## Was die App kann
 - Karte und Reviere, Reviergrenzen, Sitze, offline speichern
 - Wind, Wetter, Dämmerung, Regenkarte, Nebel-Hinweis
-- Strecke mit Foto, Standort, Teilen, Export
+- Strecke mit Foto, Standort, Teilen, Export; in der Cloud, jeder nur die eigene
 - Kirrung, Revieraufgaben, Drückjagdplanung
 - Konten und Rollen
 - Wildkamera mit Wildart-Erkennung (Admin)

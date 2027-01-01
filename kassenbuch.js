@@ -407,4 +407,5 @@ if (sb) sb.auth.onAuthStateChange((ev, s) => setTimeout(() => {
 addEventListener('online', rolle);
 gate();
 RW.kasseOffen = () => Object.keys(D.queue).length;
+RW.kasseAbgleich = () => abgleich();
 })();

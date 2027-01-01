@@ -48,6 +48,7 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- Updates: Neuerungen für die Nutzer ---------- */
 // Bei jeder Veröffentlichung mit sichtbarer Neuerung oben ergänzen: {v:46, datum:'21.12.2026', text:'…'} (keine Namen, Repo ist öffentlich)
 const UPDATES = [
+  {v:90, datum:'01.01.2027', text:'Deine Strecke wird jetzt in der Cloud gesichert. Vorhandene Abschüsse lädt das Gerät selbst hoch, sobald es Netz hat, mit Fotos. Auf einem anderen Gerät mit deiner Anmeldung sind sie auch da. Nur du siehst deine Strecke. Ohne Netz geht alles wie bisher.'},
   {v:79, datum:'01.01.2027', text:'Neu unter „Mehr“ bei „Jagd“: Jagdzeiten. Dort stehen alle Jagdzeiten für Niedersachsen (Stand 06.10.2026). Du siehst für jede Wildart, ob heute offen oder Schonzeit ist.'},
   {v:78, datum:'30.12.2026', text:'Hundeausbildung: Fertig gelegte Fährten erscheinen jetzt automatisch bei allen Mitgliedern deines Reviers unter „Fährten im Revier“ und können von jedem nachgearbeitet werden. Wer eine Fährte gelegt hat, sieht auch, wie die anderen sie gearbeitet haben. Übungen und Notizen bleiben privat.'},
   {v:77, datum:'27.12.2026', text:'Beim Abmelden warnt die App jetzt, wenn deine Strecke oder Beobachtungen an Sitzen nur auf diesem Gerät liegen. Du kannst die Strecke vorher sichern und wählen, ob die Daten auf dem Gerät bleiben oder gelöscht werden.'},
@@ -75,7 +76,7 @@ updatesPunkt();
 /* ---------- App / Offline ---------- */
 // Version: bei jedem Upload erhöhen (auch VERSION in sw.js und ?v= bei den eigenen Dateien). Neue Version wird beim Zurückkehren
 // in die App gesucht; sobald sie aktiv ist, lädt die Seite sich einmal selbst neu.
-const APP_VERSION = 89;
+const APP_VERSION = 90;
 const VERSION_TEXT = '1.' + APP_VERSION;   // so wird die Nummer angezeigt
 $('#ver').textContent = 'Version ' + VERSION_TEXT;
 // Das Handy bitten, die gespeicherten Daten (Strecke mit Fotos) nicht von sich aus zu löschen
@@ -216,22 +217,25 @@ armButton($('#bLogout'), 'Wirklich abmelden?', async () => {
   if (!await nurHierFragen()) abmelden();
 });
 let confirmLogout = false;
+// vor der Warnung kurz versuchen hochzuladen, aber bei schlechtem Netz nicht hängen bleiben
+const kAbgleichKurz = () => Promise.race([kAbgleich(), new Promise(res => setTimeout(res, 4000))]);
 async function abmelden(){
   try { await sb.auth.signOut({scope:'local'}); } catch(e) {}
   purgeLocal(); try { localStorage.removeItem('rw.user'); } catch(e) {}
   location.reload();
 }
-// Strecke und Sitz-Beobachtungen gibt es nur auf diesem Gerät: vor dem Abmelden warnen, nie still löschen.
+// Noch nicht hochgeladene Abschüsse und Sitz-Beobachtungen gibt es nur auf diesem Gerät: vor dem Abmelden warnen, nie still löschen.
 // true = Dialog ist offen, dort geht es weiter; false = nichts da, was nur hier liegt
 async function nurHierFragen(){
   let n = 0, lesbar = true;
-  try { n = (await killsAll()).length; } catch(e) { lesbar = false; }
+  try { await kAbgleichKurz(); n = await kOffen(); } catch(e) { lesbar = false; }
   const b = Object.values(beob).reduce((s, l) => s + l.length, 0);
   if (lesbar && !n && !b) return false;
-  const was = [n ? `${n} ${n === 1 ? 'Abschuss' : 'Abschüsse'} in der Strecke` : '', b ? `${b} ${b === 1 ? 'Beobachtung' : 'Beobachtungen'} an Sitzen` : ''].filter(Boolean).join(' und ');
+  const was = [n ? `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} an der Strecke, noch nicht in der Cloud` : '', b ? `${b} ${b === 1 ? 'Beobachtung' : 'Beobachtungen'} an Sitzen` : ''].filter(Boolean).join(' und ');
   $('#abText').textContent = (lesbar ? `Nur auf diesem Gerät gespeichert: ${was}. ` : 'Die Strecke auf diesem Gerät ist gerade nicht lesbar. ')
-    + 'Lässt du die Daten hier, sieht sie auch, wer sich danach an diesem Gerät anmeldet. Gelöschte Daten kommen nicht zurück.'
-    + (n ? ' Sichere die Strecke vorher und prüfe, ob die Datei angekommen ist.' : '') + (b ? ' Beobachtungen an Sitzen sind in der Sicherung nicht enthalten.' : '');
+    + (n ? 'Lässt du die Daten hier, wird die Strecke beim nächsten Anmelden mit diesem Konto hochgeladen; andere Konten sehen sie nicht. Sonst vorher sichern und prüfen, ob die Datei angekommen ist. ' : '')
+    + (b ? 'Beobachtungen an Sitzen sieht auch, wer sich danach an diesem Gerät anmeldet; sie sind in der Sicherung nicht enthalten. ' : '')
+    + 'Gelöschte Daten kommen nicht zurück.';
   $('#abSichern').hidden = !n; $('#abLoeschen').hidden = !lesbar;
   showMenu(false); openOv('#abmelden', true);
   if (n) renderStrecke().catch(e => toast('Strecke nicht lesbar: ' + e.message));   // bereitet das ZIP vor
@@ -240,7 +244,7 @@ async function nurHierFragen(){
 $('#abSichern').onclick = streckeSichern;
 $('#abBehalten').onclick = abmelden;
 armButton($('#abLoeschen'), 'Wirklich löschen und abmelden?', async () => {
-  try { await kTx('readwrite', s => s.clear()); } catch(e) { return toast('Löschen fehlgeschlagen, du bist noch angemeldet.', 4000); }
+  try { await kLeeren(); } catch(e) { return toast('Löschen fehlgeschlagen, du bist noch angemeldet.', 4000); }
   try { localStorage.removeItem('rw.beob'); } catch(e) {}
   abmelden();
 });
@@ -251,7 +255,7 @@ if (sb) {
     if (s && s.user) {   // anderes Konto im selben Browser: lokale Kopien des vorherigen verwerfen
       try { const u = localStorage.getItem('rw.user'); localStorage.setItem('rw.user', s.user.id); if (u && u !== s.user.id) { purgeLocal(); location.reload(); return; } } catch(e) {}
     }
-    if (s && (ev === 'INITIAL_SESSION' || ev === 'SIGNED_IN')) queueSync(300);
+    if (s && (ev === 'INITIAL_SESSION' || ev === 'SIGNED_IN')) { queueSync(300); setTimeout(() => kKonto(s.user.id).catch(e => console.warn('Strecke', e)), 400); }
   });
 } else {
   // Bibliothek nicht geladen (z. B. erster Start offline): mit gespeicherter Anmeldung trotzdem lokal arbeiten

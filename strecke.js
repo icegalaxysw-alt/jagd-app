@@ -1,5 +1,5 @@
 'use strict';
-/* ---------- Abschuss erfassen + Strecke (nur auf diesem Gerät, IndexedDB) ---------- */
+/* ---------- Abschuss erfassen + Strecke (auf dem Gerät in IndexedDB, Abgleich mit der Cloud, jeder nur die eigene) ---------- */
 const ARTEN = [['reh','Rehwild','Rehwild'],['rot','Rotwild','Rotwild'],['dam','Damwild','Damwild'],['schwarz','Schwarzwild','Schwarzwild'],
   ['fuchs','Fuchs','Fuchs'],['dachs','Dachs','Dachs'],['marder','Marder','Marder'],['waschbaer','Waschbär','Waschbär'],['nutria','Nutria','Nutria'],
   ['ente','Ente','Ente'],['gans','Gans','Gans'],['sonst','Sonstiges','Sonstiges']];
@@ -23,7 +23,125 @@ async function kTx(mode, fn){
     tx.oncomplete = () => res(req && req.result); tx.onerror = () => rej(tx.error);
   });
 }
-const killsAll = () => kTx('readonly', s => s.getAll());
+// Jeder Eintrag gehört einem Konto (owner). Fremde bleiben auf dem Gerät liegen, werden aber nie gezeigt oder hochgeladen.
+let kUser = null;
+try { kUser = localStorage.getItem('rw.user'); } catch(e) {}
+const kMeine = async () => (await kTx('readonly', s => s.getAll())).filter(k => !k.owner || k.owner === kUser);
+const killsAll = async () => (await kMeine()).filter(k => !k.deleted);
+// Noch nicht in der Cloud (auch Löschungen): für die Warnung beim Abmelden
+const kOffen = async () => (await kMeine()).filter(k => !k.owner || k.dirty).length;
+// Lesen und Schreiben in einem Zug, damit Abgleich und Eingabe sich nicht überschreiben; fn gibt undefined zurück = nichts ändern
+const kAendern = (id, fn) => kTx('readwrite', s => {
+  const q = s.get(id);
+  q.onsuccess = () => { const neu = fn(q.result); if (neu) s.put(neu); };
+});
+const kUpd = alt => Math.max(Date.now(), ((alt && alt.upd) || 0) + 1);
+const killSpeichern = k => kAendern(k.id, alt => {
+  const neu = {...k, owner: (alt && alt.owner) || kUser, upd: kUpd(alt), dirty: 1, deleted: false, weg: [...((alt && alt.weg) || [])]};
+  if (neu.photo && !neu.foto) neu.foto = newId();
+  if (alt && alt.foto && alt.foto !== neu.foto) neu.weg.push(alt.foto);
+  const gleich = !!alt && !!alt.foto && alt.foto === neu.foto;
+  neu.fotoOben = gleich && !!alt.fotoOben;
+  if (gleich && !neu.photo) neu.photo = alt.photo;
+  return neu;
+});
+// Gelöscht bleibt als leerer Merker liegen, damit die Löschung auf den anderen Geräten ankommt
+const killLoeschen = id => kAendern(id, alt => alt && {id, owner: alt.owner || kUser, ts: alt.ts, deleted: true, upd: kUpd(alt), dirty: 1,
+  weg: [...(alt.weg || []), ...(alt.foto ? [alt.foto] : [])]});
+// Abmelden und Daten löschen: nur die eigenen, nur auf diesem Gerät (die Cloud bleibt)
+async function kLeeren(){
+  const ids = (await kMeine()).map(k => k.id);
+  await kTx('readwrite', s => { ids.forEach(id => s.delete(id)); });
+}
+
+/* ---------- Cloud-Abgleich ---------- */
+const K_BUCKET = 'strecke-fotos';
+const K_LOKAL = ['photo', 'owner', 'dirty', 'fotoOben', 'weg', 'deleted', 'upd'];   // bleibt auf dem Gerät bzw. steht in eigenen Spalten
+const kZeile = k => ({user_id: k.owner, id: k.id, data: Object.fromEntries(Object.entries(k).filter(([n]) => !K_LOKAL.includes(n))),
+  updated_at: new Date(k.upd).toISOString(), deleted: !!k.deleted});
+let kLaeuft = null, kNochmal = false;
+// Anmeldung: Abschüsse ohne Besitzer (von früher) gehören dem angemeldeten Konto, auch offline
+async function kKonto(uid){
+  kUser = uid;
+  await kNehmen(uid);
+  updateKillCount();
+  kAbgleich();
+}
+async function kNehmen(uid){
+  for (const k of await kTx('readonly', s => s.getAll())) if (!k.owner)
+    await kAendern(k.id, a => a && !a.owner ? {...a, owner: uid, upd: a.upd || a.ts, dirty: 1, foto: a.foto || (a.photo ? newId() : null), fotoOben: false} : undefined);
+}
+function kAbgleich(){
+  if (kLaeuft) { kNochmal = true; return kLaeuft; }
+  return kLaeuft = kLauf().catch(e => console.warn('Strecken-Abgleich', e)).then(() => {
+    kLaeuft = null;
+    kHinweis();
+    if (kNochmal) { kNochmal = false; return kAbgleich(); }
+  });
+}
+async function kLauf(){
+  const sb = window.RW && RW.sb, user = kUser;
+  if (!sb || !user || !navigator.onLine) return;
+  const {data:{session}} = await sb.auth.getSession();
+  if (!session || session.user.id !== user) return;
+  const gleich = () => { if (kUser !== user) throw new Error('Konto gewechselt'); };
+  let geaendert = false;
+  await kNehmen(user);   // falls die Anmeldung beim Start (ohne Netz) noch nicht bestätigt war
+  // 1. holen: die neuere Fassung gewinnt
+  for (let von = 0; ; von += 1000) {
+    const {data, error} = await sb.from('strecke').select('id,data,updated_at,deleted').order('id').range(von, von + 999);
+    if (error) throw error;
+    gleich();
+    const da = new Map((await kTx('readonly', s => s.getAll())).map(k => [k.id, k]));
+    const neuer = (a, t) => !a || ((!a.owner || a.owner === user) && !(a.upd >= t));
+    for (const r of data) {
+      const t = Date.parse(r.updated_at);
+      if (!neuer(da.get(r.id), t)) continue;
+      await kAendern(r.id, a => {
+        if (!neuer(a, t)) return;
+        geaendert = true;
+        if (r.deleted) return {id: r.id, owner: user, ts: r.data.ts, deleted: true, upd: t, weg: []};
+        const behalten = a && a.photo && a.foto === r.data.foto;
+        return {...r.data, id: r.id, owner: user, upd: t, deleted: false, photo: behalten ? a.photo : null, fotoOben: true, weg: []};
+      });
+    }
+    if (data.length < 1000) break;
+  }
+  // 2. hochladen: je Eintrag, damit ein Fehler die anderen nicht aufhält
+  for (const k of (await kMeine()).filter(k => k.owner === user && k.dirty)) {
+    try {
+      gleich();
+      let fotoOben = !!k.fotoOben, fotoFehlt = false;
+      if (k.photo && k.foto && !fotoOben) {
+        const {error} = await sb.storage.from(K_BUCKET).upload(`${user}/${k.foto}.jpg`, k.photo, {upsert: true, contentType: 'image/jpeg'});
+        if (error) { fotoFehlt = true; console.warn('Streckenfoto', error); } else fotoOben = true;
+      }
+      const {error} = await sb.from('strecke').upsert(kZeile(k), {onConflict: 'user_id,id'});
+      if (error) throw error;
+      let weg = k.weg || [];
+      if (weg.length) {
+        const {error: e2} = await sb.storage.from(K_BUCKET).remove(weg.map(f => `${user}/${f}.jpg`));
+        if (!e2) weg = [];
+      }
+      await kAendern(k.id, a => a && a.upd === k.upd ? {...a, fotoOben, weg, dirty: fotoFehlt || weg.length ? 1 : 0} : undefined);
+    } catch(e) { console.warn('Strecken-Abgleich', k.id, e); }
+  }
+  // 3. fehlende Fotos von anderen Geräten holen
+  for (const k of (await killsAll()).filter(k => k.owner === user && k.foto && !k.photo)) {
+    gleich();
+    const {data, error} = await sb.storage.from(K_BUCKET).download(`${user}/${k.foto}.jpg`);
+    if (error || !data) { console.warn('Streckenfoto', error); continue; }
+    await kAendern(k.id, a => a && a.foto === k.foto && !a.photo ? {...a, photo: new Blob([data], {type: 'image/jpeg'})} : undefined);
+    geaendert = true;
+  }
+  // Änderungen an der Kassenbuch-Übernahme kommen über dessen eigenen Abgleich (hier wird nichts angelegt)
+  if (window.RW && RW.kasseAbgleich) RW.kasseAbgleich();
+  if (geaendert) { updateKillCount(); if (!$('#strecke').hidden) renderStrecke(); }
+}
+async function kHinweis(){
+  try { const n = await kOffen(); $('#sWarten').textContent = n ? `${n} noch nicht in der Cloud.` : ''; } catch(e) {}
+}
+addEventListener('online', () => kAbgleich());
 async function updateKillCount(){ try { const n = (await killsAll()).length; $('#streckeN').textContent = n ? n : ''; } catch(e) {} }
 updateKillCount();
 
@@ -77,7 +195,7 @@ function shareKill(k){
     const f = new File([k.photo], 'Abschuss-' + new Date(k.ts).toISOString().slice(0, 10) + '.jpg', {type:'image/jpeg'});
     if (navigator.canShare && navigator.canShare({files:[f]})) data.files = [f];
   }
-  const markShared = () => { k.geteilt = true; return kTx('readwrite', s => s.put(k)).catch(() => {}); };
+  const markShared = () => { k.geteilt = true; return kAendern(k.id, a => a && !a.deleted && !a.geteilt ? {...a, geteilt: true, upd: kUpd(a), dirty: 1} : undefined).then(() => { kAbgleich(); }).catch(() => {}); };
   if (navigator.share) return navigator.share(data).then(markShared).catch(e => { if (e.name !== 'AbortError') toast('Teilen nicht möglich: ' + e.message); });
   window.open('https://wa.me/?text=' + encodeURIComponent(data.text), '_blank');
   return markShared();
@@ -158,7 +276,7 @@ $('#kSex').onclick = e => { const b = e.target.closest('button'); if (b) { kForm
 $('#kPhoto').onchange = async () => {
   const f = $('#kPhoto').files[0]; $('#kPhoto').value = ''; if (!f) return;
   try {
-    kForm.photo = await shrinkPhoto(f);
+    kForm.photo = await shrinkPhoto(f); kForm.foto = newId();
     if ($('#kImg').src) URL.revokeObjectURL($('#kImg').src);
     $('#kImg').src = URL.createObjectURL(kForm.photo); $('#kPhotoBox').classList.add('has');
   } catch(e) { toast('Foto konnte nicht gelesen werden.'); }
@@ -168,24 +286,24 @@ function kBuild(){
   return {id:kForm.id || newId(), ts:kForm.ts, art:kForm.art, sex:kForm.sex, kg: isFinite(kg) && kg > 0 ? kg : null,
     sonst: kForm.art === 'sonst' ? $('#kSonst').value.trim().slice(0, 40) : '',
     falle: FALLE_ARTEN.includes(kForm.art) && $('#kFalle').checked,
-    lat:kForm.lat, lng:kForm.lng, revier:kForm.revier || '', sitz:kForm.sitz || '', photo:kForm.photo, geteilt: !!kForm.geteilt};
+    lat:kForm.lat, lng:kForm.lng, revier:kForm.revier || '', sitz:kForm.sitz || '', photo:kForm.photo, foto:kForm.foto || null, geteilt: !!kForm.geteilt};
 }
 $('#kSave').onclick = () => {
   const k = kBuild(), kasse = kForm.kasse;
   const shared = shareKill(k);   // zuerst teilen (Tipp-Ereignis), dann speichern
-  kTx('readwrite', s => s.put(k)).then(() => { updateKillCount(); toast('Abschuss gespeichert.'); if (window.RW && RW.kasseAbschuss) RW.kasseAbschuss(k, kasse); })
+  killSpeichern(k).then(() => { updateKillCount(); toast('Abschuss gespeichert.'); if (window.RW && RW.kasseAbschuss) RW.kasseAbschuss(k, kasse); kAbgleich(); })
     .catch(e => toast('Speichern fehlgeschlagen: ' + e.message));
   shared.finally(() => { openOv('#kill', false); kForm = null; if (!$('#strecke').hidden) renderStrecke(); });
 };
 // Nur speichern: Entwurf auf diesem Gerät, später in der Strecke ergänzen und teilen
 $('#kLater').onclick = () => {
   const k = kBuild(), kasse = kForm.kasse;
-  kTx('readwrite', s => s.put(k)).then(() => { updateKillCount(); toast('Gespeichert – später in der Strecke ergänzen und teilen.', 3500); if (window.RW && RW.kasseAbschuss) RW.kasseAbschuss(k, kasse); })
+  killSpeichern(k).then(() => { updateKillCount(); toast('Gespeichert – später in der Strecke ergänzen und teilen.', 3500); if (window.RW && RW.kasseAbschuss) RW.kasseAbschuss(k, kasse); kAbgleich(); })
     .catch(e => toast('Speichern fehlgeschlagen: ' + e.message));
   openOv('#kill', false); kForm = null; if (!$('#strecke').hidden) renderStrecke();
 };
 function kEdit(k){
-  kForm = {id:k.id, ts:k.ts, art:k.art, sex:k.sex, photo:k.photo, lat:k.lat, lng:k.lng, revier:k.revier, sitz:k.sitz, sitzM:0, geteilt:k.geteilt, locating:false};
+  kForm = {id:k.id, ts:k.ts, art:k.art, sex:k.sex, photo:k.photo, foto:k.foto, lat:k.lat, lng:k.lng, revier:k.revier, sitz:k.sitz, sitzM:0, geteilt:k.geteilt, locating:false};
   if ($('#kImg').src) URL.revokeObjectURL($('#kImg').src);
   if (k.photo) { $('#kImg').src = URL.createObjectURL(k.photo); $('#kPhotoBox').classList.add('has'); }
   else { $('#kImg').removeAttribute('src'); $('#kPhotoBox').classList.remove('has'); }
@@ -213,9 +331,10 @@ async function renderStrecke(){
   }).join('');
   $('#sList').querySelectorAll('[data-del]').forEach(b => armButton(b, 'Wirklich löschen?', async () => {
     const id = sItems[+b.dataset.del].id;
-    await kTx('readwrite', s => s.delete(id)); if (window.RW && RW.kasseAbschussWeg) RW.kasseAbschussWeg(id); updateKillCount(); renderStrecke();
+    await killLoeschen(id); if (window.RW && RW.kasseAbschussWeg) RW.kasseAbschussWeg(id); updateKillCount(); renderStrecke(); kAbgleich();
   }));
   prepZip();
+  kHinweis();
 }
 $('#sList').addEventListener('click', e => {
   const b = e.target.closest('[data-share]'); if (b) shareKill(sItems[+b.dataset.share]).then(() => renderStrecke());
@@ -285,5 +404,5 @@ function streckeSichern(){
   else { const a = document.createElement('a'); a.href = URL.createObjectURL(sZip); a.download = sZip.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 }
 $('#sExport').onclick = streckeSichern;
-$('#bStrecke').onclick = () => { showMenu(false); openOv('#strecke', true); renderStrecke().catch(e => toast('Strecke nicht lesbar: ' + e.message)); };
+$('#bStrecke').onclick = () => { showMenu(false); openOv('#strecke', true); renderStrecke().catch(e => toast('Strecke nicht lesbar: ' + e.message)); kAbgleich(); };
 
