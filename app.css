@@ -266,6 +266,15 @@
   .kitem .mwweg.armed{background:var(--danger);color:#fff}
   .kitem .acts{flex-wrap:wrap}
   #mwListe .acts button.on{background:var(--accent);color:var(--accInk);border-color:var(--accent);font-weight:700}
+  #rzTreffer summary{min-height:42px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+  .rz-eintrag{display:block;width:100%;min-height:46px;text-align:left;padding:8px 12px;margin:0 0 6px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);cursor:pointer}
+  #rez small{display:block;color:var(--muted);font-size:12.5px}
+  .rz-name{margin:12px 0 2px;font:700 24px/1.15 var(--tf)}
+  #rez table{width:100%;border-collapse:collapse}
+  #rez td{padding:7px 0;border-top:1px solid var(--line);vertical-align:top}
+  #rez td+td{text-align:right;white-space:nowrap;padding-left:10px;font-weight:700}
+  #rez li{margin:0 0 6px}
+  .rz-info{border:1px solid var(--accent);border-radius:10px;padding:10px 12px;margin-top:12px}
   #mwZwecke{margin:0 0 8px}
   #mwArten small{display:block;color:var(--muted)}
   #mwArten div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)}

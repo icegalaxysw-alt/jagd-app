@@ -1,6 +1,10 @@
-# Stand der Jagd-App (01.01.2027, Version 1.81)
+# Stand der Jagd-App (01.01.2027, Version 1.82)
 
 ## Letzter Schritt
+1.82 (01.01.): Rezepte mit Mengenrechner unter Ausrüstung (nur Admin). Die Rezepte liegen nur in der Datenbank
+(Tabelle `rezepte`, nur für den Admin lesbar), nicht im Code. Am Handy noch nicht ausprobiert.
+
+Davor:
 1.81 (01.01.): Wurstfleisch-Lager (vorher Mettwurst-Lager, nur Admin): Filter nach Wildart, Verwendung Mettwurst,
 Bratwurst oder Pfefferbeißer, am Eintrag umstellbar. Ältere Einträge zählen als Mettwurst.
 
@@ -34,6 +38,7 @@ Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), ei
 dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobiert.
 
 ## Erledigt
+- 1.82 (01.01.): Rezepte mit Mengenrechner (Admin)
 - 1.81 (01.01.): Wurstfleisch-Lager: Wildart-Filter, drei Verwendungen (Admin)
 - 1.80 (01.01.): Mettwurst-Lager mit Aufkleber-Erkennung (Admin)
 - 1.78 (30.12.): Hundeausbildung: Fährten im Revier gemeinsam nacharbeiten
@@ -89,6 +94,7 @@ Reihenfolge noch nicht festgelegt.
 - Hundeausbildung, gelegte Fährten für alle Mitglieder des Reviers
 - Revierbuch: Sichtungen und Notizen mit Ort, Wind und Temperatur, auch offline
 - Wurstfleisch-Lager mit Aufkleber-Erkennung (Admin)
+- Rezepte mit Mengenrechner (Admin)
 - Private Ansitzplanung (nur freigeschaltetes Konto)
 
 ## Ideen / später
