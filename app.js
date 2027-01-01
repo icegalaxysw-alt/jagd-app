@@ -48,7 +48,6 @@ $('#ticks').innerHTML = Array.from({length:32}, (_, i) => {
 /* ---------- Updates: Neuerungen für die Nutzer ---------- */
 // Bei jeder Veröffentlichung mit sichtbarer Neuerung oben ergänzen: {v:46, datum:'21.12.2026', text:'…'} (keine Namen, Repo ist öffentlich)
 const UPDATES = [
-  {v:93, datum:'01.01.2027', text:'Beim Abschuss kannst du jetzt Datum und Uhrzeit eintragen und später ändern. Vorausgefüllt ist immer jetzt.'},
   {v:79, datum:'01.01.2027', text:'Neu unter „Mehr“ bei „Jagd“: Jagdzeiten. Dort stehen alle Jagdzeiten für Niedersachsen (Stand 06.10.2026). Du siehst für jede Wildart, ob heute offen oder Schonzeit ist.'},
   {v:78, datum:'30.12.2026', text:'Hundeausbildung: Fertig gelegte Fährten erscheinen jetzt automatisch bei allen Mitgliedern deines Reviers unter „Fährten im Revier“ und können von jedem nachgearbeitet werden. Wer eine Fährte gelegt hat, sieht auch, wie die anderen sie gearbeitet haben. Übungen und Notizen bleiben privat.'},
   {v:77, datum:'27.12.2026', text:'Beim Abmelden warnt die App jetzt, wenn deine Strecke oder Beobachtungen an Sitzen nur auf diesem Gerät liegen. Du kannst die Strecke vorher sichern und wählen, ob die Daten auf dem Gerät bleiben oder gelöscht werden.'},
