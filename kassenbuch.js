@@ -4,6 +4,8 @@
 const ARTEN_K = [['reh', 'Reh'], ['sau', 'Schwarzwild'], ['dam', 'Damwild'], ['rot', 'Rotwild'], ['ente', 'Ente'], ['gans', 'Gans']];
 const STUECK = ['ente', 'gans'];      // je Stück, alle anderen je kg in Decke oder Schwarte
 const KATS = [['erlaubnis', 'Jagderlaubnis'], ['wild', 'Wildbret ans Revier'], ['munition', 'Munition'], ['ausruestung', 'Ausrüstung'], ['hund', 'Hund'], ['schein', 'Versicherung & Jagdschein'], ['sonst', 'Sonstiges']];
+const ORTE = [['barnbruch', 'Barnbruch'], ['isenbuettel', 'Isenbüttel'], ['allgemein', 'Allgemein']];
+const ortVon = e => e.ort || 'allgemein';
 const name = (liste, id) => (liste.find(a => a[0] === id) || [0, id || ''])[1];
 
 /* ---------- Rechnen (auch für kassenbuch-test.js) ---------- */
@@ -20,13 +22,13 @@ const mengeText = e => !e.art ? '' : STUECK.includes(e.art) ? `${e.menge} Stück
 const summe = (liste, s) => liste.filter(e => e.s === s).reduce((n, e) => n + e.cent, 0);
 const tagText = d => d.split('-').reverse().join('.');
 const titel = e => e.s === 'k' ? name(KATS, e.kat) + (e.art ? ` · ${name(ARTEN_K, e.art)}` : '') : name(ARTEN_K, e.art);
-const details = e => [mengeText(e) && `${mengeText(e)} × ${euro(e.preis || 0)}`, e.kaeufer && 'Käufer: ' + e.kaeufer, e.wus && 'Wildursprungsschein ' + e.wus, e.notiz].filter(Boolean).join(' · ');
+const details = e => [name(ORTE, ortVon(e)), mengeText(e) && `${mengeText(e)} × ${euro(e.preis || 0)}`, e.kaeufer && 'Käufer: ' + e.kaeufer, e.wus && 'Wildursprungsschein ' + e.wus, e.notiz].filter(Boolean).join(' · ');
 // Tabelle für Excel: Semikolon, deutsches Komma; Text, der wie eine Formel aussieht, wird entschärft
 const zelle = s => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-const csv = liste => ['Datum;Seite;Bezeichnung;Menge;Preis;Betrag;Käufer;Wildursprungsschein;Notiz',
-  ...liste.map(e => [tagText(e.datum), e.s === 'k' ? 'Kosten' : 'Einnahme', titel(e), mengeText(e), e.preis ? euro(e.preis) : '', euro(e.cent), e.kaeufer, e.wus, e.notiz].map(zelle).join(';'))].join('\r\n');
+const csv = liste => ['Datum;Wo;Seite;Bezeichnung;Menge;Preis;Betrag;Käufer;Wildursprungsschein;Notiz',
+  ...liste.map(e => [tagText(e.datum), name(ORTE, ortVon(e)), e.s === 'k' ? 'Kosten' : 'Einnahme', titel(e), mengeText(e), e.preis ? euro(e.preis) : '', euro(e.cent), e.kaeufer, e.wus, e.notiz].map(zelle).join(';'))].join('\r\n');
 
-if (typeof module !== 'undefined') { module.exports = {zahl, cent, mengeAus, betrag, jagdjahr, euro, summe, csv}; return; }
+if (typeof module !== 'undefined') { module.exports = {ortVon, zahl, cent, mengeAus, betrag, jagdjahr, euro, summe, csv}; return; }
 
 const {esc, armButton, toast, newId} = RW;
 const KBKEY = 'kassenbuch.v1', REVIER = 'isenbuettel';
@@ -45,14 +47,16 @@ const knoepfe = (werte, an) => werte.map(a => `<button type="button" data-v="${a
 
 /* ---------- Anzeige ---------- */
 const box = $('#kasse');
+let ortFilter = '';                // '' = alle
 let seite = 'k', jahr = jagdjahr(heute()), form = null;   // form: {id, kat, art, upd, foto, neuFoto}
-const imJahr = () => eintraege().filter(e => jagdjahr(e.datum) === jahr).sort((a, b) => b.datum.localeCompare(a.datum) || b.upd - a.upd);
+const imJahr = () => eintraege().filter(e => jagdjahr(e.datum) === jahr && (!ortFilter || ortVon(e) === ortFilter)).sort((a, b) => b.datum.localeCompare(a.datum) || b.upd - a.upd);
 
 function liste(){
   const jahre = [...new Set([jagdjahr(heute()), ...eintraege().map(e => jagdjahr(e.datum))])].sort((a, b) => b - a);
   if (!jahre.includes(jahr)) jahr = jahre[0];
   $('#kbJahr').innerHTML = knoepfe(jahre.map(j => [String(j), 'Jagdjahr ' + jahrText(j)]), String(jahr));
   $('#kbSeite').innerHTML = knoepfe([['k', 'Kosten'], ['e', 'Einnahmen']], seite);
+  $('#kbOrtFilter').innerHTML = knoepfe([['', 'Alle'], ...ORTE], ortFilter);
   const alle = imJahr(), k = summe(alle, 'k'), e = summe(alle, 'e');
   $('#kbSumme').textContent = euro(seite === 'k' ? k : e);
   $('#kbStand').textContent = `Einnahmen ${euro(e)} − Kosten ${euro(k)} = ${euro(e - k)}`;
@@ -94,6 +98,7 @@ async function beleg(x, el){
 /* ---------- Eintragen ---------- */
 const istWild = () => seite === 'e' || form.kat === 'wild';
 function felder(){
+  $('#kbOrt').innerHTML = knoepfe(ORTE, form.ort);
   $('#kbKatFeld').hidden = seite !== 'k';
   $('#kbKat').innerHTML = knoepfe(KATS, form.kat);
   $('#kbWild').hidden = !istWild();
@@ -118,7 +123,7 @@ function rechnen(){
 }
 function oeffnen(x){
   seite = x ? x.s : seite;
-  form = {id:x ? x.id : null, kat:x ? x.kat : null, art:x ? x.art : null, upd:x ? x.upd : 0, foto:!!(x && x.foto), neuFoto:null};
+  form = {ort:x ? ortVon(x) : ortFilter || null, id:x ? x.id : null, kat:x ? x.kat : null, art:x ? x.art : null, upd:x ? x.upd : 0, foto:!!(x && x.foto), neuFoto:null};
   $('#kbForm').hidden = false; $('#kbNeu').hidden = true;
   $('#kbTitel').textContent = (x ? 'Ändern: ' : 'Neu: ') + (seite === 'k' ? 'Kosten' : 'Einnahme');
   $('#kbDatum').value = x ? x.datum : heute();
@@ -159,7 +164,8 @@ function speichern(){
   const datum = $('#kbDatum').value;
   if (!datum) return toast('Bitte das Datum eintragen.');
   if (seite === 'k' && !form.kat) return toast('Bitte eine Kategorie antippen.');
-  const e = {id:form.id || newId(), s:seite, datum, revier:REVIER, upd:form.upd, notiz:$('#kbNotiz').value.trim(), foto:form.foto || !!form.neuFoto};
+  if (!form.ort) return toast('Bitte Barnbruch, Isenbüttel oder Allgemein antippen.');
+  const e = {id:form.id || newId(), s:seite, datum, ort:form.ort, revier:REVIER, upd:form.upd, notiz:$('#kbNotiz').value.trim(), foto:form.foto || !!form.neuFoto};
   if (seite === 'k') e.kat = form.kat;
   if (istWild()) {
     if (!form.art) return toast('Bitte die Wildart antippen.');
@@ -173,6 +179,7 @@ function speichern(){
   if (form.neuFoto) D.fotos[e.id] = form.neuFoto;
   if (!ablegen(e)) { delete D.fotos[e.id]; return; }
   jahr = jagdjahr(datum);
+  if (ortFilter && ortFilter !== e.ort) ortFilter = e.ort;
   toast('Gespeichert.'); schliessen(); liste(); abgleich();
 }
 
@@ -219,7 +226,7 @@ function pdf(){
   const alle = imJahr().reverse(), k = summe(alle, 'k'), e = summe(alle, 'e');
   const teil = (s, ueber) => [{t:'ueber', s:`${ueber}: ${euro(summe(alle, s))}`},
     ...alle.filter(x => x.s === s).map(x => ({t:'text', s:[tagText(x.datum), titel(x), euro(x.cent), details(x)].filter(Boolean).join(' · ')}))];
-  weitergeben(RezeptPdf.bauen([{t:'titel', s:'Kassenbuch Jagdjahr ' + jahrText(jahr)},
+  weitergeben(RezeptPdf.bauen([{t:'titel', s:'Kassenbuch Jagdjahr ' + jahrText(jahr) + (ortFilter ? ' · ' + name(ORTE, ortFilter) : '')},
     {t:'text', s:`Einnahmen ${euro(e)} − Kosten ${euro(k)} = ${euro(e - k)}`},
     ...teil('k', 'Kosten'), ...teil('e', 'Einnahmen')], messen), `Kassenbuch ${jahr}-${jahr + 1}.pdf`, 'application/pdf');
 }
@@ -231,7 +238,9 @@ box.addEventListener('click', ev => {
   const wahl = b.parentElement.id, v = b.dataset.v;
   if (wahl === 'kbSeite') { seite = v; schliessen(); liste(); }
   else if (wahl === 'kbJahr') { jahr = +v; liste(); }
-  else if (wahl === 'kbKat') { form.kat = v; if (v !== 'wild') form.art = null; felder(); }
+  else if (wahl === 'kbOrtFilter') { ortFilter = v; schliessen(); liste(); }
+  else if (wahl === 'kbOrt') { form.ort = v; felder(); }
+  else if (wahl === 'kbKat') { form.kat = v; if (v !== 'wild') form.art = null; else if (!form.ort) form.ort = 'isenbuettel'; felder(); }
   else if (wahl === 'kbArt') { if (v !== form.art) { form.art = v; felder(); preisVorschlag(); rechnen(); } }
   else if (b.id === 'kbNeu') oeffnen(null);
   else if (b.id === 'kbSpeichern') speichern();

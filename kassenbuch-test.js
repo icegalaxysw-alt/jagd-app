@@ -16,5 +16,7 @@ assert.strictEqual(K.jagdjahr('2027-03-31'), 2026);
 assert.strictEqual(K.jagdjahr('2027-04-01'), 2027);
 assert.strictEqual(K.summe([{s:'k', cent:5}, {s:'e', cent:7}, {s:'k', cent:1}], 'k'), 6);
 const t = K.csv([{s:'e', datum:'2027-01-01', cent:1250, art:'reh', menge:2500, preis:500, kaeufer:'=1+1', notiz:'a;b'}]);
-assert.ok(t.includes("01.01.2027;Einnahme;Reh;2,5 kg;5,00 €;12,50 €;'=1+1;;\"a;b\""), t);
+assert.ok(t.includes("01.01.2027;Allgemein;Einnahme;Reh;2,5 kg;5,00 €;12,50 €;'=1+1;;\"a;b\""), t);
+assert.strictEqual(K.ortVon({ort:'barnbruch'}), 'barnbruch');
+assert.strictEqual(K.ortVon({}), 'allgemein');
 console.log('Kassenbuch: alles bestanden');
