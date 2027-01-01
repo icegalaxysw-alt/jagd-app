@@ -1,6 +1,10 @@
-# Stand der Jagd-App (01.01.2027, Version 1.94)
+# Stand der Jagd-App (01.01.2027, Version 1.95)
 
 ## Letzter Schritt
+1.95 (01.01.): Kassenbuch, neues Revier: Beispiel im Eingabefeld ist jetzt „z. B. Isenbüttel“. Tests bestanden,
+noch nicht veröffentlicht.
+
+Davor:
 1.94 (01.01.): Kassenbuch für alle Freigeschalteten, jeder nur das eigene (Datenbankregeln schon umgestellt,
 `datenbank/kassenbuch.sql`). Rechtetest 7 von 7 und Tests bestanden. Veröffentlicht mit Update-Eintrag, mit dem Testkonto noch nicht probiert.
 
@@ -144,7 +148,7 @@ dem Gerät), neue Windpfeile, Hinweis hinter ⓘ.
 
 ## Als Nächstes
 Reihenfolge noch nicht festgelegt.
-- Wildkamera-Aufräumen: seit 01.01. scharf; ersten Lauf mit tatsächlich gelöschten Bildern ansehen.
+- Wildkamera-Aufräumen: seit 01.01. scharf, Fristen Fehlauslöser 2 Tage, Mensch 2, sonst 14, erledigte Mails 2; Lauf ansehen.
 - Munition: RWS aus den vorhandenen Händlerdaten ist für die App-Kaliber vollständig (01.01.); mehr nur mit aktuellem RWS-Katalog.
 
 ## Was die App kann
