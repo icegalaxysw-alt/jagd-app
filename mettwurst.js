@@ -156,4 +156,16 @@ if (sb) sb.auth.onAuthStateChange((ev, s) => setTimeout(() => {
 addEventListener('online', rolle);
 gate();
 RW.mettOffen = () => Object.keys(D.queue).length;
+// Für die Rezepte: Bestand in Gramm ansehen und entnehmen
+RW.lager = {
+  bestand: (art, z) => D.admin ? bestand(art, z) : 0,
+  artName,
+  entnehmen(art, z, g){
+    if (!D.admin || !(g > 0 && g <= bestand(art, z))) return false;
+    if (!ablegen({id:newId(), datum:heute(), art, z, g:-g, upd:0})) return false;
+    if (!box.hidden) liste();
+    abgleich();
+    return true;
+  }
+};
 })();
