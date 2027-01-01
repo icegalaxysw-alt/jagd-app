@@ -4,8 +4,9 @@
 const ARTEN_K = [['reh', 'Reh'], ['sau', 'Schwarzwild'], ['dam', 'Damwild'], ['rot', 'Rotwild'], ['ente', 'Ente'], ['gans', 'Gans']];
 const STUECK = ['ente', 'gans'];      // je Stück, alle anderen je kg in Decke oder Schwarte
 const KATS = [['erlaubnis', 'Jagderlaubnis'], ['wild', 'Wildbret ans Revier'], ['munition', 'Munition'], ['ausruestung', 'Ausrüstung'], ['hund', 'Hund'], ['schein', 'Versicherung & Jagdschein'], ['sonst', 'Sonstiges']];
-const ORTE = [['barnbruch', 'Barnbruch'], ['isenbuettel', 'Isenbüttel'], ['allgemein', 'Allgemein']];
 const ortVon = e => e.ort || 'allgemein';
+let reviere = () => [];             // eigene Reviere, wird unten gefüllt
+const ortName = e => (reviere().find(r => r.id === ortVon(e)) || {name:'Allgemein'}).name;
 const name = (liste, id) => (liste.find(a => a[0] === id) || [0, id || ''])[1];
 
 /* ---------- Rechnen (auch für kassenbuch-test.js) ---------- */
@@ -22,18 +23,18 @@ const mengeText = e => !e.art ? '' : STUECK.includes(e.art) ? `${e.menge} Stück
 const summe = (liste, s) => liste.filter(e => e.s === s).reduce((n, e) => n + e.cent, 0);
 const tagText = d => d.split('-').reverse().join('.');
 const titel = e => e.s === 'k' ? name(KATS, e.kat) + (e.art ? ` · ${name(ARTEN_K, e.art)}` : '') : name(ARTEN_K, e.art);
-const details = e => [name(ORTE, ortVon(e)), mengeText(e) && `${mengeText(e)} × ${euro(e.preis || 0)}`, e.kaeufer && 'Käufer: ' + e.kaeufer, e.wus && 'Wildursprungsschein ' + e.wus, e.notiz].filter(Boolean).join(' · ');
+const details = e => [ortName(e), mengeText(e) && `${mengeText(e)} × ${euro(e.preis || 0)}`, e.kaeufer && 'Käufer: ' + e.kaeufer, e.wus && 'Wildursprungsschein ' + e.wus, e.notiz].filter(Boolean).join(' · ');
 // Tabelle für Excel: Semikolon, deutsches Komma; Text, der wie eine Formel aussieht, wird entschärft
 const zelle = s => { s = String(s ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const csv = liste => ['Datum;Wo;Seite;Bezeichnung;Menge;Preis;Betrag;Käufer;Wildursprungsschein;Notiz',
-  ...liste.map(e => [tagText(e.datum), name(ORTE, ortVon(e)), e.s === 'k' ? 'Kosten' : 'Einnahme', titel(e), mengeText(e), e.preis ? euro(e.preis) : '', euro(e.cent), e.kaeufer, e.wus, e.notiz].map(zelle).join(';'))].join('\r\n');
+  ...liste.map(e => [tagText(e.datum), ortName(e), e.s === 'k' ? 'Kosten' : 'Einnahme', titel(e), mengeText(e), e.preis ? euro(e.preis) : '', euro(e.cent), e.kaeufer, e.wus, e.notiz].map(zelle).join(';'))].join('\r\n');
 
 if (typeof module !== 'undefined') { module.exports = {ortVon, zahl, cent, mengeAus, betrag, jagdjahr, euro, summe, csv}; return; }
 
 const {esc, armButton, toast, newId} = RW;
-const KBKEY = 'kassenbuch.v1', REVIER = 'isenbuettel';
+const KBKEY = 'kassenbuch.v1';
 const heute = () => new Date().toLocaleDateString('sv-SE');
-const leer = () => ({user:null, admin:false, liste:{}, queue:{}, fotos:{}, weg:[], preise:{}});
+const leer = () => ({user:null, admin:false, liste:{}, queue:{}, fotos:{}, weg:[]});
 let D = leer();
 try { D = Object.assign(D, JSON.parse(localStorage.getItem(KBKEY))); } catch(e) {}
 const merken = () => { try { localStorage.setItem(KBKEY, JSON.stringify(D)); return true; } catch(e) { toast('Nicht speicherbar, Speicher voll.'); return false; } };
@@ -42,7 +43,9 @@ function ablegen(e){
   D.liste[e.id] = e; D.queue[e.id] = 1;
   return merken();
 }
-const eintraege = () => Object.values(D.liste).filter(e => !e.deleted);
+const eintraege = () => Object.values(D.liste).filter(e => !e.deleted && (e.s === 'k' || e.s === 'e'));
+reviere = () => Object.values(D.liste).filter(e => !e.deleted && e.s === 'r').sort((a, b) => a.name.localeCompare(b.name, 'de'));
+const orte = () => [...reviere().map(r => [r.id, esc(r.name)]), ['allgemein', 'Allgemein']];
 const knoepfe = (werte, an) => werte.map(a => `<button type="button" data-v="${a[0]}" class="${an === a[0] ? 'on' : ''}" aria-pressed="${an === a[0]}">${a[1]}</button>`).join('');
 
 /* ---------- Anzeige ---------- */
@@ -56,7 +59,7 @@ function liste(){
   if (!jahre.includes(jahr)) jahr = jahre[0];
   $('#kbJahr').innerHTML = knoepfe(jahre.map(j => [String(j), 'Jagdjahr ' + jahrText(j)]), String(jahr));
   $('#kbSeite').innerHTML = knoepfe([['k', 'Kosten'], ['e', 'Einnahmen']], seite);
-  $('#kbOrtFilter').innerHTML = knoepfe([['', 'Alle'], ...ORTE], ortFilter);
+  $('#kbOrtFilter').innerHTML = knoepfe([['', 'Alle'], ...orte()], ortFilter);
   const alle = imJahr(), k = summe(alle, 'k'), e = summe(alle, 'e');
   $('#kbSumme').textContent = euro(seite === 'k' ? k : e);
   $('#kbStand').textContent = `Einnahmen ${euro(e)} − Kosten ${euro(k)} = ${euro(e - k)}`;
@@ -98,7 +101,7 @@ async function beleg(x, el){
 /* ---------- Eintragen ---------- */
 const istWild = () => seite === 'e' || form.kat === 'wild';
 function felder(){
-  $('#kbOrt').innerHTML = knoepfe(ORTE, form.ort);
+  $('#kbOrt').innerHTML = knoepfe(orte(), form.ort);
   $('#kbKatFeld').hidden = seite !== 'k';
   $('#kbKat').innerHTML = knoepfe(KATS, form.kat);
   $('#kbWild').hidden = !istWild();
@@ -112,7 +115,7 @@ function felder(){
 const alsText = (c, stellen = 2) => (c / 100).toFixed(stellen).replace('.', ',');
 // Preis vorschlagen: Kosten aus der Preisliste, Einnahmen vom letzten Verkauf derselben Wildart
 function preisVorschlag(){
-  const p = seite === 'k' ? D.preise[form.art]
+  const p = seite === 'k' ? ((reviere().find(r => r.id === form.ort) || {}).preise || {})[form.art]
     : eintraege().filter(e => e.s === 'e' && e.art === form.art).sort((a, b) => b.datum.localeCompare(a.datum) || b.upd - a.upd).map(e => e.preis)[0];
   $('#kbPreis').value = p ? alsText(p) : '';
 }
@@ -164,8 +167,8 @@ function speichern(){
   const datum = $('#kbDatum').value;
   if (!datum) return toast('Bitte das Datum eintragen.');
   if (seite === 'k' && !form.kat) return toast('Bitte eine Kategorie antippen.');
-  if (!form.ort) return toast('Bitte Barnbruch, Isenbüttel oder Allgemein antippen.');
-  const e = {id:form.id || newId(), s:seite, datum, ort:form.ort, revier:REVIER, upd:form.upd, notiz:$('#kbNotiz').value.trim(), foto:form.foto || !!form.neuFoto};
+  if (!form.ort) return toast('Bitte antippen, wo: Revier oder Allgemein.');
+  const e = {id:form.id || newId(), s:seite, datum, ort:form.ort, upd:form.upd, notiz:$('#kbNotiz').value.trim(), foto:form.foto || !!form.neuFoto};
   if (seite === 'k') e.kat = form.kat;
   if (istWild()) {
     if (!form.art) return toast('Bitte die Wildart antippen.');
@@ -183,29 +186,45 @@ function speichern(){
   toast('Gespeichert.'); schliessen(); liste(); abgleich();
 }
 
-/* ---------- Preisliste: was ans Revier zu zahlen ist ---------- */
-function preisFelder(){
-  $('#kbPreise').innerHTML = ARTEN_K.map(a => `<label class="kfld">${a[1]} je ${STUECK.includes(a[0]) ? 'Stück' : 'kg'} in €<input data-art="${a[0]}" inputmode="decimal" autocomplete="off" value="${D.preise[a[0]] ? alsText(D.preise[a[0]]) : ''}"></label>`).join('');
+/* ---------- Eigene Reviere, jedes mit seiner Preisliste (was ans Revier zu zahlen ist) ---------- */
+function reviereZeigen(){
+  const offenIds = [...$('#kbReviere').querySelectorAll('details[open]')].map(d => d.dataset.id);
+  $('#kbReviere').innerHTML = reviere().map(r => `<details data-id="${esc(r.id)}"${offenIds.includes(r.id) ? ' open' : ''}><summary>Preisliste ${esc(r.name)}</summary>
+    ${ARTEN_K.map(a => `<label class="kfld">${a[1]} je ${STUECK.includes(a[0]) ? 'Stück' : 'kg'} in €<input data-art="${a[0]}" inputmode="decimal" autocomplete="off" value="${r.preise && r.preise[a[0]] ? alsText(r.preise[a[0]]) : ''}"></label>`).join('')}
+    <label class="kfld">Name des Reviers<input class="kbName" autocomplete="off" maxlength="40" value="${esc(r.name)}"></label>
+    <button class="kgo alt" type="button" data-tun="speichern">Speichern</button>
+    <button class="kgo alt" type="button" data-tun="weg">Revier entfernen</button>
+  </details>`).join('');
 }
-async function preiseHolen(){
-  if (!sb || !D.user || !D.admin || !navigator.onLine) return;
-  const user = D.user, {data, error} = await sb.from('wildpreise').select('art,cent').eq('revier', REVIER);
-  if (error || D.user !== user) return;
-  D.preise = Object.fromEntries(data.map(r => [r.art, r.cent])); merken();
+const nameFrei = (n, id) => !reviere().some(r => r.id !== id && r.name.toLowerCase() === n.toLowerCase()) && !['alle', 'allgemein'].includes(n.toLowerCase());
+function revierNeu(){
+  const n = $('#kbRevierName').value.trim();
+  if (!n) return toast('Bitte den Namen vom Revier eintragen.');
+  if (!nameFrei(n)) return toast('Diesen Namen gibt es schon.');
+  if (!ablegen({id:newId(), s:'r', name:n, preise:{}, upd:0})) return;
+  $('#kbRevierName').value = ''; toast('Revier angelegt.'); reviereZeigen(); liste(); abgleich();
 }
-async function preiseSpeichern(){
-  if (!sb || !navigator.onLine) return toast('Die Preisliste lässt sich nur mit Netz ändern.');
-  const neu = [], weg = [];
-  for (const i of $('#kbPreise').querySelectorAll('input')) {
-    if (!i.value.trim()) { weg.push(i.dataset.art); continue; }
-    const c = cent(i.value);
-    if (!(c > 0 && c <= 1e7)) return toast(`Preis bei ${name(ARTEN_K, i.dataset.art)} stimmt nicht.`);
-    neu.push({revier:REVIER, art:i.dataset.art, cent:c});
+function revierKnopf(b){
+  const feld = b.closest('details'), r = D.liste[feld.dataset.id];
+  if (!r || r.deleted) return;
+  if (b.dataset.tun === 'weg') {
+    if (eintraege().some(e => e.ort === r.id)) return toast('Dazu gibt es noch Einträge. Erst diese ändern oder löschen.');
+    if (!confirm(`${r.name} mit Preisliste entfernen?`)) return;
+    if (ortFilter === r.id) ortFilter = '';
+    ablegen({id:r.id, upd:r.upd, deleted:true});
+  } else {
+    const n = feld.querySelector('.kbName').value.trim(), preise = {};
+    if (!n || !nameFrei(n, r.id)) return toast(n ? 'Diesen Namen gibt es schon.' : 'Bitte den Namen vom Revier eintragen.');
+    for (const i of feld.querySelectorAll('[data-art]')) {
+      if (!i.value.trim()) continue;
+      const c = cent(i.value);
+      if (!(c > 0 && c <= 1e7)) return toast(`Preis bei ${name(ARTEN_K, i.dataset.art)} stimmt nicht.`);
+      preise[i.dataset.art] = c;
+    }
+    if (!ablegen({...r, name:n, preise})) return;
+    toast('Gespeichert.');
   }
-  let r = neu.length ? await sb.from('wildpreise').upsert(neu) : {};
-  if (!r.error && weg.length) r = await sb.from('wildpreise').delete().eq('revier', REVIER).in('art', weg);
-  if (r.error) return toast('Preisliste nicht gespeichert.');
-  await preiseHolen(); preisFelder(); toast('Preisliste gespeichert.');
+  reviereZeigen(); liste(); abgleich();
 }
 
 /* ---------- Export des gewählten Jagdjahrs ---------- */
@@ -226,7 +245,7 @@ function pdf(){
   const alle = imJahr().reverse(), k = summe(alle, 'k'), e = summe(alle, 'e');
   const teil = (s, ueber) => [{t:'ueber', s:`${ueber}: ${euro(summe(alle, s))}`},
     ...alle.filter(x => x.s === s).map(x => ({t:'text', s:[tagText(x.datum), titel(x), euro(x.cent), details(x)].filter(Boolean).join(' · ')}))];
-  weitergeben(RezeptPdf.bauen([{t:'titel', s:'Kassenbuch Jagdjahr ' + jahrText(jahr) + (ortFilter ? ' · ' + name(ORTE, ortFilter) : '')},
+  weitergeben(RezeptPdf.bauen([{t:'titel', s:'Kassenbuch Jagdjahr ' + jahrText(jahr) + (ortFilter ? ' · ' + ortName({ort:ortFilter}) : '')},
     {t:'text', s:`Einnahmen ${euro(e)} − Kosten ${euro(k)} = ${euro(e - k)}`},
     ...teil('k', 'Kosten'), ...teil('e', 'Einnahmen')], messen), `Kassenbuch ${jahr}-${jahr + 1}.pdf`, 'application/pdf');
 }
@@ -239,13 +258,14 @@ box.addEventListener('click', ev => {
   if (wahl === 'kbSeite') { seite = v; schliessen(); liste(); }
   else if (wahl === 'kbJahr') { jahr = +v; liste(); }
   else if (wahl === 'kbOrtFilter') { ortFilter = v; schliessen(); liste(); }
-  else if (wahl === 'kbOrt') { form.ort = v; felder(); }
-  else if (wahl === 'kbKat') { form.kat = v; if (v !== 'wild') form.art = null; else if (!form.ort) form.ort = 'isenbuettel'; felder(); }
+  else if (wahl === 'kbOrt') { form.ort = v; felder(); if (seite === 'k' && form.art) { preisVorschlag(); rechnen(); } }
+  else if (wahl === 'kbKat') { form.kat = v; if (v !== 'wild') form.art = null; else if (!form.ort) { const mit = reviere().filter(r => Object.keys(r.preise || {}).length); if (mit.length === 1) form.ort = mit[0].id; } felder(); }
   else if (wahl === 'kbArt') { if (v !== form.art) { form.art = v; felder(); preisVorschlag(); rechnen(); } }
   else if (b.id === 'kbNeu') oeffnen(null);
   else if (b.id === 'kbSpeichern') speichern();
   else if (b.id === 'kbAbbrechen') schliessen();
-  else if (b.id === 'kbPreiseSpeichern') preiseSpeichern();
+  else if (b.id === 'kbRevierNeu') revierNeu();
+  else if (b.dataset.tun) revierKnopf(b);
   else if (b.id === 'kbPdf') pdf();
   else if (b.id === 'kbCsv') weitergeben('\ufeff' + csv(imJahr().reverse()), `Kassenbuch ${jahr}-${jahr + 1}.csv`, 'text/csv');
 });
@@ -298,7 +318,7 @@ async function abgleich(){
     }
   } catch(e) { console.warn('Kassenbuch-Abgleich', e); }
   laeuft = false;
-  if (!box.hidden && !form) liste();
+  if (!box.hidden && !form) { liste(); if (!$('#kbReviere').contains(document.activeElement)) reviereZeigen(); }
   if (nochmal) { nochmal = false; abgleich(); }
 }
 
@@ -306,18 +326,16 @@ async function abgleich(){
 $('#bPlan').insertAdjacentHTML('afterend', '<button id="bKasse" role="menuitem" hidden>Kassenbuch <small>Admin</small></button>');
 const knopf = $('#bKasse');
 const gate = () => { knopf.hidden = !D.admin; if (!D.admin) box.hidden = true; };
-knopf.onclick = async () => {
+knopf.onclick = () => {
   if (!D.admin) return;
-  RW.showMenu(false); box.hidden = false; schliessen(); preisFelder(); liste(); abgleich();
-  await preiseHolen();
-  if (!$('#kbPreise').contains(document.activeElement)) preisFelder();
+  RW.showMenu(false); box.hidden = false; schliessen(); reviereZeigen(); liste(); abgleich();
 };
 async function rolle(){
   if (!sb || !D.user || !navigator.onLine) return;
   const id = D.user, me = await sb.from('mitglieder').select('rolle').eq('user_id', id).maybeSingle();
   if (me.error || D.user !== id) return;      // offline oder Fehler: letzter bekannter Stand
   D.admin = !!me.data && me.data.rolle === 'admin';
-  merken(); gate(); abgleich(); preiseHolen();
+  merken(); gate(); abgleich();
 }
 if (sb) sb.auth.onAuthStateChange((ev, s) => setTimeout(() => {
   const id = s ? s.user.id : null;

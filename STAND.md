@@ -1,9 +1,9 @@
 # Stand der Jagd-App (01.01.2027, Version 1.89)
 
 ## Letzter Schritt
-1.89 (01.01.): Kassenbuch (nur Admin): Seiten Kosten und Einnahmen je Jagdjahr, Belegfoto, PDF und CSV, getrennt nach Barnbruch, Isenbüttel und Allgemein, Preisliste
-Isenbüttel für Wildbret ans Revier (`kassenbuch.js`, Test `kassenbuch-test.js`, `datenbank/kassenbuch.sql`; Tabellen
-`kassenbuch`, `wildpreise`, Speicher `belege`). Jeder hat sein eigenes Kassenbuch; Endeholz vorerst ohne Preisliste.
+1.89 (01.01.): Kassenbuch (nur Admin): Seiten Kosten und Einnahmen je Jagdjahr, Belegfoto, PDF und CSV, getrennt nach eigenen Revieren und Allgemein, je Revier eine
+eigene Preisliste für Wildbret ans Revier (`kassenbuch.js`, Test `kassenbuch-test.js`, `datenbank/kassenbuch.sql`; Tabellen
+`kassenbuch`, Speicher `belege`). Jeder hat sein eigenes Kassenbuch; 
 Rechtetest und Probe im Rechner-Browser bestanden, am Handy noch nicht ausprobiert.
 
 Davor:
