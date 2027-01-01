@@ -2,7 +2,7 @@
 
 ## Letzter Schritt
 1.95 (01.01.): Kassenbuch, neues Revier: Beispiel im Eingabefeld ist jetzt „z. B. Isenbüttel“. Tests bestanden,
-noch nicht veröffentlicht.
+Veröffentlicht ohne Update-Eintrag.
 
 Davor:
 1.94 (01.01.): Kassenbuch für alle Freigeschalteten, jeder nur das eigene (Datenbankregeln schon umgestellt,
