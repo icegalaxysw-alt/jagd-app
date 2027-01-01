@@ -109,7 +109,7 @@ dem Gerät), neue Windpfeile, Hinweis hinter ⓘ.
 ## Als Nächstes
 Reihenfolge noch nicht festgelegt.
 - Wildkamera-Aufräumen: seit 01.01. scharf; ersten Lauf mit tatsächlich gelöschten Bildern ansehen.
-- Munition: fehlende Sorten ergänzen, RWS zuerst.
+- Munition: RWS aus den vorhandenen Händlerdaten ist für die App-Kaliber vollständig (01.01.); mehr nur mit aktuellem RWS-Katalog.
 
 ## Was die App kann
 - Karte und Reviere, Reviergrenzen, Sitze, offline speichern
