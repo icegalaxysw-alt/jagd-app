@@ -3,7 +3,7 @@
 ## Letzter Schritt
 1.90 (01.01.): Strecke in der Cloud, für alle Mitglieder, jeder sieht nur die eigene. Vorhandene Abschüsse lädt das Gerät selbst hoch, Fotos
 kommen mit, offline wie bisher (Tabelle `strecke`, Speicher `strecke-fotos`, `datenbank/strecke.sql`). Probe im Rechner-Browser bestanden, Rechtetest 9 von 9 bestanden.
-Noch offen: Probe am Handy. Noch nicht veröffentlicht.
+Veröffentlicht ohne Update-Eintrag. Noch offen: Probe am Handy.
 
 Davor:
 1.89 (01.01.): Kassenbuch (nur Admin): Seiten Kosten und Einnahmen je Jagdjahr, Belegfoto, PDF und CSV, getrennt nach eigenen Revieren und Allgemein, je Revier eine
