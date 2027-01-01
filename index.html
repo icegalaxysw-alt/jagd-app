@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha384-c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb" crossorigin="anonymous">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css" integrity="sha384-nfYqa/3Xh7kCl9/bO8fCcmqGuhuVWAle+CQgdE/LdgaQiO6fSkKh8C0fLdCVrrQJ" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=88">
+<link rel="stylesheet" href="app.css?v=89">
 </head>
 <body>
 <div id="map"></div>
@@ -153,6 +153,42 @@
   <button type="button" aria-label="Schließen">×</button>
   Als App installieren: unten auf <b>Teilen</b> <span aria-hidden="true">⬆︎</span> tippen, dann <b>„Zum Home-Bildschirm“</b>.
 </div>
+<div id="kasse" class="ov" hidden>
+  <div class="sh">
+    <div class="sh-head"><h2>Kassenbuch</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
+    <div class="chips" id="kbSeite" role="group" aria-label="Kosten oder Einnahmen"></div>
+    <div class="chips" id="kbJahr" role="group" aria-label="Jagdjahr"></div>
+    <div id="kbSumme"></div>
+    <div id="kbStand" class="kmeta"></div>
+    <button class="kgo" id="kbNeu" type="button">+ Neuer Eintrag</button>
+    <div id="kbForm" hidden>
+      <div class="klbl" id="kbTitel"></div>
+      <label class="kfld">Datum<input id="kbDatum" type="date"></label>
+      <div id="kbKatFeld"><div class="klbl">Kategorie</div><div class="chips" id="kbKat"></div></div>
+      <div id="kbWild">
+        <div class="klbl">Wildart</div><div class="chips" id="kbArt"></div>
+        <label class="kfld"><span id="kbMengeText"></span><input id="kbMenge" inputmode="decimal" autocomplete="off"></label>
+        <label class="kfld"><span id="kbPreisText"></span><input id="kbPreis" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <label class="kfld">Betrag in €<input id="kbBetrag" inputmode="decimal" autocomplete="off" placeholder="z. B. 12,50"></label>
+      <label class="kfld" id="kbKaeuferFeld">Käufer (freiwillig)<input id="kbKaeufer" autocomplete="off" maxlength="80"></label>
+      <label class="kfld" id="kbWusFeld">Nummer Wildursprungsschein<input id="kbWus" autocomplete="off" maxlength="40"></label>
+      <label class="kfld">Notiz<input id="kbNotiz" autocomplete="off" maxlength="200"></label>
+      <label class="kfld">Foto vom Beleg<input id="kbFoto" type="file" accept="image/*"></label>
+      <div id="kbFotoStand" class="kmeta"></div>
+      <button class="kgo" id="kbSpeichern" type="button">Speichern</button>
+      <button class="kgo alt" id="kbAbbrechen" type="button">Abbrechen</button>
+    </div>
+    <div id="kbListe"></div>
+    <div id="kbWarten" class="kmeta"></div>
+    <button class="kgo alt" id="kbPdf" type="button">Jagdjahr als PDF</button>
+    <button class="kgo alt" id="kbCsv" type="button">Jagdjahr als Tabelle (CSV)</button>
+    <details><summary>Preisliste Isenbüttel (was ans Revier zu zahlen ist)</summary>
+      <div id="kbPreise"></div>
+      <button class="kgo alt" id="kbPreiseSpeichern" type="button">Preisliste speichern</button>
+    </details>
+  </div>
+</div>
 <div id="mett" class="ov" hidden>
   <div class="sh">
     <div class="sh-head"><h2>Wildbret-Lager</h2><button class="x" type="button" data-close aria-label="Schließen">×</button></div>
@@ -241,28 +277,29 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha384-NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.js" integrity="sha384-7CTDkMmRSjHvjl8ftuwzLq/ogrEnsuNoi3825eH06KuMNWWwcfaNIHol5+I3EAzO" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
-<script src="basis.js?v=88"></script>
-<script src="karte.js?v=88"></script>
-<script src="wetter.js?v=88"></script>
-<script src="werkzeuge.js?v=88"></script>
-<script src="strecke.js?v=88"></script>
-<script src="kirr.js?v=88"></script>
-<script src="app.js?v=88"></script>
-<script src="aufgaben.js?v=88"></script>
-<script src="drueckjagd.js?v=88"></script>
-<script src="wildkamera.js?v=88"></script>
-<script src="jagdplan.js?v=88"></script>
-<script src="jagdzeiten.js?v=88"></script>
-<script src="waffen.js?v=88"></script>
-<script src="einschiessen-rechnen.js?v=88"></script>
-<script src="einschiessen-foto.js?v=88"></script>
-<script src="einschiessen.js?v=88"></script>
-<script src="ansitz.js?v=88"></script>
-<script src="hunde.js?v=88"></script>
-<script src="uebungen.js?v=88"></script>
-<script src="revierbuch.js?v=88"></script>
-<script src="mettwurst.js?v=88"></script>
-<script src="rezepte-pdf.js?v=88"></script>
-<script src="rezepte.js?v=88"></script>
+<script src="basis.js?v=89"></script>
+<script src="karte.js?v=89"></script>
+<script src="wetter.js?v=89"></script>
+<script src="werkzeuge.js?v=89"></script>
+<script src="strecke.js?v=89"></script>
+<script src="kirr.js?v=89"></script>
+<script src="app.js?v=89"></script>
+<script src="aufgaben.js?v=89"></script>
+<script src="drueckjagd.js?v=89"></script>
+<script src="wildkamera.js?v=89"></script>
+<script src="jagdplan.js?v=89"></script>
+<script src="jagdzeiten.js?v=89"></script>
+<script src="waffen.js?v=89"></script>
+<script src="einschiessen-rechnen.js?v=89"></script>
+<script src="einschiessen-foto.js?v=89"></script>
+<script src="einschiessen.js?v=89"></script>
+<script src="ansitz.js?v=89"></script>
+<script src="hunde.js?v=89"></script>
+<script src="uebungen.js?v=89"></script>
+<script src="revierbuch.js?v=89"></script>
+<script src="mettwurst.js?v=89"></script>
+<script src="rezepte-pdf.js?v=89"></script>
+<script src="rezepte.js?v=89"></script>
+<script src="kassenbuch.js?v=89"></script>
 </body>
 </html>

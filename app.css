@@ -273,6 +273,11 @@
   #rez li{margin:0 0 6px}
   .rz-info{border:1px solid var(--accent);border-radius:10px;padding:10px 12px;margin-top:12px}
   #mwZwecke{margin:0 0 8px}
+  #kbSumme{font:700 34px/1.1 var(--tf);margin:10px 0 0}
+  #kasse [hidden]{display:none}
+  #kasse .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  #kasse summary{min-height:42px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+  .kitem img.kbbeleg{display:block;width:100%;height:auto;margin-top:8px}
   #mwArten small{display:block;color:var(--muted)}
   #mwArten div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
   .kgo{width:100%;margin-top:14px;min-height:50px;border:0;border-radius:14px;background:var(--accent);color:var(--accInk);font-weight:700;font-size:16px;cursor:pointer}

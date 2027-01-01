@@ -1,6 +1,12 @@
-# Stand der Jagd-App (01.01.2027, Version 1.88)
+# Stand der Jagd-App (01.01.2027, Version 1.89)
 
 ## Letzter Schritt
+1.89 (01.01.): Kassenbuch (nur Admin): Seiten Kosten und Einnahmen je Jagdjahr, Belegfoto, PDF und CSV, Preisliste
+Isenbüttel für Wildbret ans Revier (`kassenbuch.js`, Test `kassenbuch-test.js`, `datenbank/kassenbuch.sql`; Tabellen
+`kassenbuch`, `wildpreise`, Speicher `belege`). Jeder hat sein eigenes Kassenbuch; Endeholz vorerst ohne Preisliste.
+Rechtetest und Probe im Rechner-Browser bestanden, am Handy noch nicht ausprobiert.
+
+Davor:
 01.01.: Alle bisherigen Funktionen am Handy ausprobiert, alles geht.
 
 Davor:
@@ -63,6 +69,7 @@ Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), ei
 dem Gerät), neue Windpfeile, Hinweis hinter ⓘ.
 
 ## Erledigt
+- 1.89 (01.01.): Kassenbuch (Admin)
 - 1.88 (01.01.): Rezepte ohne Suchfeld, aufgeklappt (Admin)
 - 1.87 (01.01.): Rezepte mit Wildbret-Lager verbunden (Admin)
 - 1.86 (01.01.): Zwei Mettwurst-Rezepte (Admin)
@@ -126,8 +133,10 @@ Reihenfolge noch nicht festgelegt.
 - Wildbret-Lager: eingefrorenes Wildbret je Wildart und Verwendung (Admin)
 - Rezepte mit Mengenrechner (Admin)
 - Private Ansitzplanung (nur freigeschaltetes Konto)
+- Kassenbuch: Kosten und Einnahmen je Jagdjahr (Admin)
 
 ## Ideen / später
+- Kassenbuch für alle Mitglieder freischalten, jeder nur das eigene
 
 ## Verworfen
 - 01.01.: Aufkleber per Foto auslesen (bringt im Gebrauch nichts)
