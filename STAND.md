@@ -2,7 +2,7 @@
 
 ## Letzter Schritt
 1.79 (01.01.): Neuer Menüeintrag „Jagdzeiten“ (Mehr → Jagd): alle Jagdzeiten Niedersachsen, Stand 06.10.2026, mit
-„offen/Schonzeit“ für heute (`jagdzeiten.js`, Test `jagdzeiten-test.js`). Noch nicht veröffentlicht.
+„offen/Schonzeit“ für heute (`jagdzeiten.js`, Test `jagdzeiten-test.js`). Veröffentlicht, am Handy noch nicht ausprobiert.
 
 Davor:
 1.78 (30.12.): Hundeausbildung: Gelegte Fährten erscheinen automatisch bei allen Mitgliedern des Reviers („Fährten im
