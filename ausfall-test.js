@@ -11,7 +11,7 @@ const dir = __dirname;
 const MODULE = {
   'aufgaben.js':['bTasks'], 'drueckjagd.js':['bHunt'], 'wildkamera.js':['bWild'], 'jagdplan.js':[], 'jagdzeiten.js':['bZeiten'], 'waffen.js':['bWaffen'],
   'einschiessen-rechnen.js':['bEinschiessen'], 'einschiessen-foto.js':['bEinschiessen'], 'einschiessen.js':['bEinschiessen'],
-  'ansitz.js':['bAnsitz'], 'hunde.js':['bHunde'], 'uebungen.js':[], 'revierbuch.js':['bBuch']
+  'ansitz.js':['bAnsitz'], 'hunde.js':['bHunde'], 'uebungen.js':[], 'revierbuch.js':['bBuch'], 'mettwurst-lesen.js':[], 'mettwurst.js':['bMett']
 };
 const KNOEPFE = [...new Set(Object.values(MODULE).flat())];
 const KERN = ['basis.js', 'karte.js', 'wetter.js', 'werkzeuge.js', 'strecke.js', 'kirr.js', 'app.js'];

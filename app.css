@@ -258,6 +258,11 @@
   .kfld input{font:inherit;font-size:16px;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:12px;
     padding:11px 12px;-webkit-user-select:text;user-select:text}
   .kmeta{margin-top:12px;font-size:13px;color:var(--muted)}
+  #mwFotoBox{display:flex;align-items:center;justify-content:center}
+  #mwFotoBox[hidden]{display:none}
+  .vh{position:absolute;width:1px;height:1px;opacity:0}
+  #mwGesamt{font:700 34px/1.1 var(--tf);margin:2px 0 8px}
+  #mwArten div{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)}
   .kgo{width:100%;margin-top:14px;min-height:50px;border:0;border-radius:14px;background:var(--accent);color:var(--accInk);font-weight:700;font-size:16px;cursor:pointer}
   .kgo:disabled{opacity:.45}
   .kgo.alt{background:none;color:var(--fg);border:1px solid var(--line);margin:0 0 6px;min-height:44px;font-size:14.5px}

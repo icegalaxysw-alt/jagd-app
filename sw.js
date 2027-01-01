@@ -1,9 +1,9 @@
 // Service Worker: App offline verfügbar, besuchte Kartenkacheln werden zwischengespeichert,
 // Winddaten immer frisch aus dem Netz (offline: letzter bekannter Stand).
-const VERSION = 79;             // bei jedem Upload erhöhen (auch APP_VERSION und ?v= in index.html)
+const VERSION = 80;             // bei jedem Upload erhöhen (auch APP_VERSION und ?v= in index.html)
 const V = 'rw-v' + VERSION;
 const SHELL = [
-  './', './index.html', './einschiessen-rechnen.js?v=' + VERSION, './einschiessen-foto.js?v=' + VERSION, './einschiessen.js?v=' + VERSION, './einschiessen-scheibe.pdf', './app.css?v=' + VERSION, './basis.js?v=' + VERSION, './karte.js?v=' + VERSION, './wetter.js?v=' + VERSION, './werkzeuge.js?v=' + VERSION, './strecke.js?v=' + VERSION, './kirr.js?v=' + VERSION, './app.js?v=' + VERSION, './aufgaben.js?v=' + VERSION, './drueckjagd.js?v=' + VERSION, './wildkamera.js?v=' + VERSION, './jagdplan.js?v=' + VERSION, './jagdzeiten.js?v=' + VERSION, './waffen.js?v=' + VERSION, './ansitz.js?v=' + VERSION, './hunde.js?v=' + VERSION, './uebungen.js?v=' + VERSION, './revierbuch.js?v=' + VERSION, './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
+  './', './index.html', './einschiessen-rechnen.js?v=' + VERSION, './einschiessen-foto.js?v=' + VERSION, './einschiessen.js?v=' + VERSION, './einschiessen-scheibe.pdf', './app.css?v=' + VERSION, './basis.js?v=' + VERSION, './karte.js?v=' + VERSION, './wetter.js?v=' + VERSION, './werkzeuge.js?v=' + VERSION, './strecke.js?v=' + VERSION, './kirr.js?v=' + VERSION, './app.js?v=' + VERSION, './aufgaben.js?v=' + VERSION, './drueckjagd.js?v=' + VERSION, './wildkamera.js?v=' + VERSION, './jagdplan.js?v=' + VERSION, './jagdzeiten.js?v=' + VERSION, './waffen.js?v=' + VERSION, './ansitz.js?v=' + VERSION, './hunde.js?v=' + VERSION, './uebungen.js?v=' + VERSION, './revierbuch.js?v=' + VERSION, './mettwurst-lesen.js?v=' + VERSION, './mettwurst.js?v=' + VERSION, './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
   'https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css',

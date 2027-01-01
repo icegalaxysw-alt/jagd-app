@@ -1,6 +1,11 @@
-# Stand der Jagd-App (01.01.2027, Version 1.79)
+# Stand der Jagd-App (01.01.2027, Version 1.80)
 
 ## Letzter Schritt
+1.80 (01.01.): Mettwurst-Lager (nur Admin): kg je Wildart, Einfrieren und Entnehmen, Aufkleber mit der Kamera lesen
+(`mettwurst.js`, `mettwurst-lesen.js`, Test `mettwurst-test.js`; Tabelle `mettwurst`, nur eigene Zeilen).
+Mit nachgeahmter Handschrift getestet, am Handy mit echten Aufklebern noch nicht.
+
+Davor:
 1.79 (01.01.): Neuer Menüeintrag „Jagdzeiten“ (Mehr → Jagd): alle Jagdzeiten Niedersachsen, Stand 06.10.2026, mit
 „offen/Schonzeit“ für heute (`jagdzeiten.js`, Test `jagdzeiten-test.js`). Veröffentlicht, am Handy noch nicht ausprobiert.
 
@@ -25,6 +30,7 @@ Davor: 1.72 (27.12.): Witterungskegel neu (nur Richtung), Waldhinweis (50 m), ei
 dem Gerät), neue Windpfeile, Hinweis hinter ⓘ. Am Handy noch nicht ausprobiert.
 
 ## Erledigt
+- 1.80 (01.01.): Mettwurst-Lager mit Aufkleber-Erkennung (Admin)
 - 1.78 (30.12.): Hundeausbildung: Fährten im Revier gemeinsam nacharbeiten
 - 27./28.12.: Absicherungen (feste Paketversionen, Kamerafotos je Revier, Rechte, Passwortregeln, alte Edge Function entfernt)
 - 1.77 (27.12.): Module entkoppelt, `ausfall-test.js`, Hinweis und Strecken-Export beim Abmelden
@@ -77,6 +83,7 @@ Reihenfolge noch nicht festgelegt.
 - Einschießen: Klick-Rechner, Scheibe, Flugbahn, Trefferfoto (Admin)
 - Hundeausbildung, gelegte Fährten für alle Mitglieder des Reviers
 - Revierbuch: Sichtungen und Notizen mit Ort, Wind und Temperatur, auch offline
+- Mettwurst-Lager mit Aufkleber-Erkennung (Admin)
 - Private Ansitzplanung (nur freigeschaltetes Konto)
 
 ## Ideen / später
